@@ -14,7 +14,7 @@ changed and why when you revise it.*
 
 | What | Link |
 |---|---|
-| Live app | |
+| Live app | [https://ematas-systems.vercel.app/](https://ematas-systems.vercel.app/) |
 | Requirements | [discovery/requirements.md](discovery/requirements.md) |
 | v1 spec | [specs/v1-spec.md](specs/v1-spec.md) |
 | Architecture diagram | [architecture/diagram.md](architecture/diagram.md) |
