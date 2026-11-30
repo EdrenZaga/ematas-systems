@@ -12,10 +12,11 @@ interface FocusTimerPaneProps {
   timerNotice: string | null;
   onTogglePause: () => void;
   onLogSession: () => void;
+  onCompleteAssignment: (assignmentId: string) => void;
 }
 
 /**
- * Sticky dark Focus Timer Studio in the left pane (S2 AC 1, AC 2, AC 3).
+ * Sticky dark Focus Timer Studio in the left pane (S2 AC 1-3 & S3 AC 1).
  */
 export function FocusTimerPane({
   assignment,
@@ -25,6 +26,7 @@ export function FocusTimerPane({
   timerNotice,
   onTogglePause,
   onLogSession,
+  onCompleteAssignment,
 }: FocusTimerPaneProps) {
   const elapsedSeconds = Math.floor(elapsedMs / 1000);
   const progressPct = assignment
@@ -119,6 +121,14 @@ export function FocusTimerPane({
               Log Session
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => onCompleteAssignment(assignment.id)}
+            className="mt-2.5 w-full rounded-lg border border-slate-600 hover:border-teal-400 hover:text-teal-300 text-slate-200 py-2 px-3 text-sm font-semibold transition-colors cursor-pointer"
+          >
+            Mark Assignment Complete
+          </button>
 
           {timerError && (
             <div

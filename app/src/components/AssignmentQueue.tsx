@@ -13,7 +13,9 @@ interface AssignmentQueueProps {
   paceProfile: PaceProfile;
   hasLoaded: boolean;
   selectedAssignmentId: string | null;
+  completionNotice: string | null;
   onSelectAssignment: (assignmentId: string) => void;
+  onCompleteAssignment: (assignmentId: string) => void;
 }
 
 const DIFFICULTY_BADGE: Record<Difficulty, { label: string; className: string }> = {
@@ -33,14 +35,16 @@ const DIFFICULTY_BADGE: Record<Difficulty, { label: string; className: string }>
 
 /**
  * Right-hand Assignment Queue showing pace summary pills, active tasks with
- * progress bars & Start Timer actions, and Recently Completed items (S1-S3).
+ * progress bars, Start Timer & Complete actions, and Recently Completed items (S1-S3).
  */
 export function AssignmentQueue({
   assignments,
   paceProfile,
   hasLoaded,
   selectedAssignmentId,
+  completionNotice,
   onSelectAssignment,
+  onCompleteAssignment,
 }: AssignmentQueueProps) {
   const activeAssignments = assignments
     .filter((item) => item.status === "Active")
@@ -58,14 +62,18 @@ export function AssignmentQueue({
         <div className="flex flex-wrap gap-2">
           {ASSIGNMENT_TYPES.map((type) => {
             const stats = paceProfile[type];
-            const label =
-              stats.completedCount > 0
-                ? `${stats.multiplier.toFixed(2)}×`
-                : "Baseline";
+            const isCalibrated = stats.completedCount > 0;
+            const label = isCalibrated
+              ? `${stats.multiplier.toFixed(2)}×`
+              : "Baseline";
             return (
               <span
                 key={type}
-                className="text-xs font-semibold bg-white border border-slate-300 rounded-full px-3 py-1 text-slate-700"
+                className={`text-xs font-semibold rounded-full px-3 py-1 border ${
+                  isCalibrated
+                    ? "bg-teal-50 border-teal-300 text-teal-800"
+                    : "bg-white border-slate-300 text-slate-700"
+                }`}
               >
                 {type}: {label}
               </span>
@@ -73,6 +81,15 @@ export function AssignmentQueue({
           })}
         </div>
       </div>
+
+      {completionNotice && (
+        <div
+          role="status"
+          className="rounded-xl bg-teal-50 border border-teal-200 px-4 py-3 text-sm font-medium text-teal-900"
+        >
+          {completionNotice}
+        </div>
+      )}
 
       {!hasLoaded ? (
         <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-500">
@@ -178,13 +195,20 @@ export function AssignmentQueue({
                       <button
                         type="button"
                         onClick={() => onSelectAssignment(item.id)}
-                        className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+                        className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors cursor-pointer ${
                           isSelected
                             ? "bg-teal-700 text-white"
                             : "bg-white border border-slate-300 text-slate-900 hover:bg-slate-50"
                         }`}
                       >
                         {isSelected ? "Timing Now" : "Start Timer"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onCompleteAssignment(item.id)}
+                        className="rounded-lg border border-slate-300 bg-white hover:bg-emerald-50 hover:border-emerald-400 hover:text-emerald-800 px-3.5 py-2 text-sm font-semibold text-slate-700 transition-colors cursor-pointer"
+                      >
+                        Complete
                       </button>
                     </div>
                   </article>

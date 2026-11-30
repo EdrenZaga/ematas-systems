@@ -73,12 +73,12 @@ Build the **Study-Time Estimator** in `app/` using Next.js (App Router, TypeScri
 - **Work:**
   - [x] Create `app/src/components/FocusTimerPane.tsx` using timestamp-based elapsed tracking (`Date.now()`) so the timer stays accurate even if the browser tab is throttled.
 
-## Task 9: Wire `"Complete"` workflow & live pace recalibration (20 min)
+## [x] Task 9: Wire `"Complete"` workflow & live pace recalibration (20 min)
 - **Satisfies:**
   - **S3 (AC 1):** Clicking `"Complete"` (or `"Mark Assignment Complete"`) compares actual logged time vs. estimated time, saves the updated pace multiplier for that assignment type, and moves the task to Completed
   - **S3 (AC 2):** Newly created assignments of that same type immediately use the updated multiplier and display `"Adjusted based on your past pace"`
 - **Work:**
-  - Connect completion actions in both `FocusTimerPane.tsx` and `AssignmentQueue.tsx`, updating `PaceProfile` and showing feedback on the updated multiplier.
+  - [x] Connect completion actions in both `FocusTimerPane.tsx` and `AssignmentQueue.tsx`, updating `PaceProfile` and showing feedback on the updated multiplier.
 
 ## Task 10: Final acceptance-criteria walkthrough, test run, and build check (20 min)
 - **Satisfies:** All **S1**, **S2**, and **S3** acceptance criteria + `CLAUDE.md` Definition of Done

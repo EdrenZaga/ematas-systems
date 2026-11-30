@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { AssignmentForm } from "@/components/AssignmentForm";
 import { AssignmentQueue } from "@/components/AssignmentQueue";
 import { FocusTimerPane } from "@/components/FocusTimerPane";
+import { updatePaceProfileOnComplete } from "@/lib/calibration";
 import { formatDuration } from "@/lib/estimator";
 import {
   getAssignmentsSnapshot,
@@ -11,6 +12,7 @@ import {
   getServerAssignmentsSnapshot,
   getServerPaceProfileSnapshot,
   saveAssignments,
+  savePaceProfile,
   subscribeStorage,
 } from "@/lib/storage";
 import {
@@ -52,6 +54,7 @@ export function StudyWorkspace() {
   const [nowMs, setNowMs] = useState(0);
   const [timerError, setTimerError] = useState<string | null>(null);
   const [timerNotice, setTimerNotice] = useState<string | null>(null);
+  const [completionNotice, setCompletionNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isRunning) {
@@ -160,6 +163,42 @@ export function StudyWorkspace() {
     );
   }
 
+  function handleCompleteAssignment(assignmentId: string) {
+    const target = assignments.find((item) => item.id === assignmentId);
+    if (!target || target.status === "Completed") {
+      return;
+    }
+
+    const outcome = updatePaceProfileOnComplete(target, paceProfile);
+    const updatedAssignments = assignments.map((item) =>
+      item.id === assignmentId ? outcome.completedAssignment : item,
+    );
+
+    saveAssignments(updatedAssignments);
+    savePaceProfile(outcome.updatedProfile);
+
+    if (selectedAssignmentId === assignmentId) {
+      setSelectedAssignmentId(null);
+      setIsRunning(false);
+      setStartedAtMs(null);
+      setAccumulatedMs(0);
+      setNowMs(0);
+      setTimerError(null);
+      setTimerNotice(null);
+    }
+
+    if (outcome.paceUpdated) {
+      const updatedStats = outcome.updatedProfile[target.type];
+      setCompletionNotice(
+        `Completed "${target.title}" — saved ${updatedStats.multiplier.toFixed(2)}× personal pace for ${target.type}s.`,
+      );
+    } else {
+      setCompletionNotice(
+        `Completed "${target.title}" with 0m logged — ${target.type} pace stays at baseline.`,
+      );
+    }
+  }
+
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
       <header className="bg-slate-900 text-slate-50 border-b border-slate-800">
@@ -189,6 +228,7 @@ export function StudyWorkspace() {
             timerNotice={timerNotice}
             onTogglePause={handleTogglePause}
             onLogSession={handleLogSession}
+            onCompleteAssignment={handleCompleteAssignment}
           />
 
           <AssignmentForm
@@ -202,7 +242,9 @@ export function StudyWorkspace() {
           paceProfile={paceProfile}
           hasLoaded={hasLoaded}
           selectedAssignmentId={selectedAssignmentId}
+          completionNotice={completionNotice}
           onSelectAssignment={handleSelectAssignment}
+          onCompleteAssignment={handleCompleteAssignment}
         />
       </main>
     </div>
