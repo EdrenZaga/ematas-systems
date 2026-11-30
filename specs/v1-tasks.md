@@ -48,14 +48,14 @@ Build the **Study-Time Estimator** in `app/` using Next.js (App Router, TypeScri
 - **Work:**
   - [x] Build the responsive two-column shell in `app/src/app/page.tsx` and layout styles in Tailwind CSS.
 
-## Task 6: Implement the "Estimate New Assignment" form (25 min)
+## [x] Task 6: Implement the "Estimate New Assignment" form (25 min)
 - **Satisfies:**
   - **S1 (AC 1):** Enter title, select type (`Reading`, `Problem Set`, `Essay`, `Exam`), select difficulty (`Low`, `Medium`, `High`), set due date, click `"Estimate"` to calculate/display hours needed and add task to dashboard
   - **S1 (AC 2):** Prevent saving and show inline error `"Enter a title and a future due date."`
   - **S1 (AC 3):** Show +50% estimate effect when `"High"` is selected
   - **S3 (AC 2, AC 3):** Show calibration note (e.g., `"Adjusted based on your past pace"`) in the form/created task only when past assignments of that type are completed
 - **Work:**
-  - Create `app/src/components/AssignmentForm.tsx` and connect it to dashboard state.
+  - [x] Create `app/src/components/AssignmentForm.tsx` and connect it to dashboard state.
 
 ## Task 7: Implement the Assignment Queue & Pace Summary (25 min)
 - **Satisfies:**

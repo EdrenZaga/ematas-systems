@@ -1,19 +1,22 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { AssignmentForm } from "@/components/AssignmentForm";
+import { formatDuration, formatHours } from "@/lib/estimator";
 import {
   getAssignmentsSnapshot,
   getPaceProfileSnapshot,
   getServerAssignmentsSnapshot,
   getServerPaceProfileSnapshot,
+  saveAssignments,
   subscribeStorage,
 } from "@/lib/storage";
-import { ASSIGNMENT_TYPES } from "@/lib/types";
+import { ASSIGNMENT_TYPES, type Assignment } from "@/lib/types";
 
 const emptySubscribe = () => () => {};
 
 /**
- * Split-Screen Focus Workspace shell matching design/mockups/option-2.html.
+ * Split-Screen Focus Workspace matching design/mockups/option-2.html.
  * Uses useSyncExternalStore for hydration-safe localStorage access.
  */
 export function StudyWorkspace() {
@@ -32,6 +35,10 @@ export function StudyWorkspace() {
     getPaceProfileSnapshot,
     getServerPaceProfileSnapshot,
   );
+
+  function handleAddAssignment(newAssignment: Assignment) {
+    saveAssignments([newAssignment, ...assignments]);
+  }
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
@@ -92,18 +99,10 @@ export function StudyWorkspace() {
             </div>
           </section>
 
-          <section
-            aria-label="Estimate New Assignment"
-            className="bg-white border border-slate-300 rounded-xl p-5 shadow-xs"
-          >
-            <h2 className="text-base font-bold text-slate-900">
-              Estimate New Assignment
-            </h2>
-            <p className="text-sm text-slate-600 mt-1">
-              Estimator form controls will be wired here in Task 6 (Title, Type,
-              Difficulty, Due Date, and Estimate button).
-            </p>
-          </section>
+          <AssignmentForm
+            paceProfile={paceProfile}
+            onAddAssignment={handleAddAssignment}
+          />
         </aside>
 
         {/* Right Pane: Assignment Queue & Empty State */}
@@ -150,9 +149,40 @@ export function StudyWorkspace() {
               </p>
             </div>
           ) : (
-            <div className="bg-white border border-slate-300 rounded-xl p-5 text-sm text-slate-600">
-              {assignments.length} saved assignment(s) loaded — queue cards will
-              render here in Task 7.
+            <div className="flex flex-col gap-3">
+              {assignments.map((item) => (
+                <article
+                  key={item.id}
+                  className="bg-white border border-slate-300 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5 mb-1.5 text-[11px] font-semibold">
+                      <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-md">
+                        {item.type}
+                      </span>
+                      <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-md">
+                        {item.difficulty}
+                      </span>
+                      {item.isCalibrated && (
+                        <span className="bg-teal-50 text-teal-800 border border-teal-200 px-2 py-0.5 rounded-full">
+                          Adjusted based on your past pace
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      {item.title}
+                    </h3>
+                    <p className="text-sm text-slate-600">
+                      Due {item.dueDate} &bull; Estimated{" "}
+                      <strong>{formatHours(item.estimatedMinutes)}</strong> (
+                      {formatDuration(item.estimatedMinutes)})
+                    </p>
+                  </div>
+                  <span className="text-xs font-medium text-slate-500">
+                    Timer &amp; progress bar coming in Task 7–8
+                  </span>
+                </article>
+              ))}
             </div>
           )}
         </section>
