@@ -22,15 +22,15 @@ Build the **Study-Time Estimator** in `app/` using Next.js (App Router, TypeScri
 - **Work:**
   - [x] Create `app/src/lib/types.ts` and `app/src/lib/constants.ts`.
 
-## Task 3: Build & test validation and study-time estimation logic (25 min)
+## [x] Task 3: Build & test validation and study-time estimation logic (25 min)
 - **Satisfies:**
   - **S1 (AC 1):** Calculate estimated total hours/minutes from assignment type, difficulty, and pace multiplier
   - **S1 (AC 2):** Reject empty title or past due date with `"Enter a title and a future due date."`
   - **S1 (AC 3):** Increase base estimate by 50% for `"High"` difficulty compared to `"Medium"`
   - **S3 (AC 2, AC 3):** Apply saved `PaceProfile` multiplier if `completedCount > 0` (`isCalibrated = true`), otherwise use default baseline (`isCalibrated = false`)
 - **Work:**
-  - Create `app/src/lib/estimator.ts` with pure functions (`validateAssignmentInput`, `calculateEstimateMinutes`, `formatDuration`).
-  - Write Vitest tests in `app/src/lib/estimator.test.ts` covering valid/invalid inputs, past dates, High vs. Medium (+50%), and calibrated vs. uncalibrated estimates.
+  - [x] Create `app/src/lib/estimator.ts` with pure functions (`validateAssignmentInput`, `calculateEstimateMinutes`, `formatDuration`).
+  - [x] Write Vitest tests in `app/src/lib/estimator.test.ts` covering valid/invalid inputs, past dates, High vs. Medium (+50%), and calibrated vs. uncalibrated estimates.
 
 ## Task 4: Build & test `localStorage` persistence and pace calibration helpers (20 min)
 - **Satisfies:**
