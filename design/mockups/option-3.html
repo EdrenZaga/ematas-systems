@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Option 3 — Deadline Timeline &amp; Slide-Over Drawer | Study-Time Estimator Mockup</title>
+  <style>
+    :root {
+      --bg: #f8f7f4;
+      --surface: #ffffff;
+      --border: #e5e2dc;
+      --text: #1f2421;
+      --muted: #626964;
+      --primary: #4338ca;
+      --primary-soft: #eef2ff;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 100px;
+    }
+    .mockup-banner {
+      background: #1f2421;
+      color: #f8fafc;
+      font-size: 12px;
+      padding: 8px 24px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .shell {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 24px;
+      align-items: start;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .topbar h1 { margin: 0; font-size: 24px; }
+    .topbar p { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+    .btn {
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline { background: #fff; border-color: var(--border); color: var(--text); }
+
+    /* Timeline Groups */
+    .timeline {
+      position: relative;
+      padding-left: 24px;
+      border-left: 2px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .day-group { position: relative; }
+    .day-dot {
+      position: absolute;
+      left: -31px;
+      top: 4px;
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: var(--primary);
+      border: 2px solid var(--bg);
+    }
+    .day-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+    .day-head h2 { margin: 0; font-size: 16px; }
+    .day-load {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary);
+      background: var(--primary-soft);
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .agenda-row {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 10px;
+    }
+    .agenda-row.active-row {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(67, 56, 202, 0.12);
+    }
+    .meta-line {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .pill {
+      background: #f1f5f9;
+      color: #334155;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+    .cal-pill {
+      background: var(--primary-soft);
+      color: var(--primary);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .agenda-row h3 { margin: 0 0 6px; font-size: 15px; }
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .bar {
+      width: 180px;
+      height: 7px;
+      background: #eceae4;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar > div { height: 100%; background: var(--primary); }
+    .row-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+    /* Right Slide-Over Drawer (Previewed Open) */
+    .drawer {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+    }
+    .drawer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .drawer-head h2 { margin: 0; font-size: 16px; }
+    .drawer-tag {
+      font-size: 11px;
+      color: var(--muted);
+      background: #f3f4f6;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .field { margin-bottom: 12px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field input, .field select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .estimate-preview {
+      background: var(--primary-soft);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+      font-size: 13px;
+    }
+    .estimate-preview strong { display: block; font-size: 18px; color: var(--primary); }
+    .error-box {
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 12px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-weight: 500;
+    }
+
+    /* Floating Bottom Timer Bar */
+    .floating-timer {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      width: min(920px, calc(100% - 32px));
+      background: #1f2421;
+      color: #fff;
+      border-radius: 14px;
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+    }
+    .ft-left strong { display: block; font-size: 14px; }
+    .ft-left span { font-size: 12px; color: #cbd5e1; }
+    .ft-clock {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 22px;
+      font-weight: 700;
+    }
+    .ft-actions { display: flex; gap: 8px; align-items: center; }
+    .btn-light { background: #374151; color: #fff; }
+    .btn-accent { background: #818cf8; color: #111827; }
+
+    .assumptions-wrap {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 0 24px 24px;
+    }
+    .assumptions {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      font-size: 14px;
+    }
+    .assumptions strong { display: block; margin-bottom: 4px; color: #78350f; }
+
+    @media (max-width: 920px) {
+      .shell { grid-template-columns: 1fr; }
+      .floating-timer { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <div class="mockup-banner">
+    <span><strong>Throwaway Mockup — Option 3:</strong> Chronological Deadline Timeline + Slide-Over Drawer</span>
+    <span>Static HTML Preview (no live app code)</span>
+  </div>
+
+  <div class="shell">
+    <div>
+      <div class="topbar">
+        <div>
+          <h1>Weekly Study Agenda</h1>
+          <p>Assignments ordered by due date so heavy study days stand out early.</p>
+        </div>
+        <button class="btn btn-primary" type="button">+ Add Assignment</button>
+      </div>
+
+      <div class="timeline">
+        <!-- Bucket 1 -->
+        <section class="day-group">
+          <div class="day-dot"></div>
+          <div class="day-head">
+            <h2>Due Tue, Dec 1 (In 2 Days)</h2>
+            <span class="day-load">2h 00m remaining</span>
+          </div>
+
+          <article class="agenda-row active-row">
+            <div>
+              <div class="meta-line">
+                <span class="pill">Problem Set</span>
+                <span class="pill">High (+50%)</span>
+                <span class="cal-pill">Adjusted based on your past pace (1.25&times;)</span>
+              </div>
+              <h3>BMIS 301: ERD &amp; SQL Normalization Lab</h3>
+              <div class="bar-row">
+                <div class="bar"><div style="width: 47%;"></div></div>
+                <span>1h 45m / 3h 45m logged</span>
+              </div>
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-outline" type="button">Timer Active</button>
+              <button class="btn btn-outline" type="button">Complete</button>
+            </div>
+          </article>
+        </section>
+
+        <!-- Bucket 2 -->
+        <section class="day-group">
+          <div class="day-dot"></div>
+          <div class="day-head">
+            <h2>Due Thu, Dec 3 (Later This Week)</h2>
+            <span class="day-load">4h 15m remaining</span>
+          </div>
+
+          <article class="agenda-row">
+            <div>
+              <div class="meta-line">
+                <span class="pill">Reading</span>
+                <span class="pill">Low</span>
+                <span class="cal-pill">Adjusted based on your past pace (0.90&times;)</span>
+              </div>
+              <h3>ECON 201: Chapter 11 Monetary Policy Notes</h3>
+              <div class="bar-row">
+                <div class="bar"><div style="width: 30%;"></div></div>
+                <span>20m / 1h 05m logged</span>
+              </div>
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-primary" type="button">Start Timer</button>
+              <button class="btn btn-outline" type="button">Complete</button>
+            </div>
+          </article>
+
+          <article class="agenda-row">
+            <div>
+              <div class="meta-line">
+                <span class="pill">Essay</span>
+                <span class="pill">Medium</span>
+                <span class="cal-pill">Adjusted based on your past pace (1.15&times;)</span>
+              </div>
+              <h3>ENGL 101: Rhetorical Analysis Draft</h3>
+              <div class="bar-row">
+                <div class="bar"><div style="width: 0%;"></div></div>
+                <span>0m / 3h 30m logged</span>
+              </div>
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-primary" type="button">Start Timer</button>
+              <button class="btn btn-outline" type="button">Complete</button>
+            </div>
+          </article>
+        </section>
+
+        <!-- Bucket 3 -->
+        <section class="day-group">
+          <div class="day-dot"></div>
+          <div class="day-head">
+            <h2>Due Mon, Dec 7 (Next Week)</h2>
+            <span class="day-load">6h 00m remaining</span>
+          </div>
+
+          <article class="agenda-row">
+            <div>
+              <div class="meta-line">
+                <span class="pill">Exam</span>
+                <span class="pill">High (+50%)</span>
+                <span>Default baseline (no Exams completed yet)</span>
+              </div>
+              <h3>BIOL 205: Cellular Respiration Midterm</h3>
+              <div class="bar-row">
+                <div class="bar"><div style="width: 0%;"></div></div>
+                <span>0m / 6h 00m logged</span>
+              </div>
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-primary" type="button">Start Timer</button>
+              <button class="btn btn-outline" type="button">Complete</button>
+            </div>
+          </article>
+        </section>
+      </div>
+    </div>
+
+    <!-- Slide-Over Estimator Drawer -->
+    <aside class="drawer" aria-label="Add Assignment Drawer">
+      <div class="drawer-head">
+        <h2>New Assignment</h2>
+        <span class="drawer-tag">Slide-over drawer</span>
+      </div>
+      <div class="field">
+        <label for="d-title">Assignment Title</label>
+        <input id="d-title" type="text" value="MATH 258: Taylor Series Set #7" />
+      </div>
+      <div class="field">
+        <label for="d-type">Assignment Type</label>
+        <select id="d-type">
+          <option selected>Problem Set</option>
+          <option>Reading</option>
+          <option>Essay</option>
+          <option>Exam</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="d-diff">Difficulty</label>
+        <select id="d-diff">
+          <option>Low</option>
+          <option>Medium</option>
+          <option selected>High (+50% vs Medium)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="d-due">Due Date</label>
+        <input id="d-due" type="date" value="2026-12-05" />
+      </div>
+
+      <div class="estimate-preview">
+        <strong>Estimated: 3.8 hours</strong>
+        Adjusted based on your past pace (1.25&times; for Problem Sets) &bull; High difficulty adds +50% over Medium.
+      </div>
+
+      <div class="error-box">
+        Error state example: "Enter a title and a future due date."
+      </div>
+
+      <button class="btn btn-primary" style="width: 100%;" type="button">Estimate &amp; Schedule</button>
+    </aside>
+  </div>
+
+  <div class="assumptions-wrap">
+    <footer class="assumptions">
+      <strong>What this mockup assumes about the user:</strong>
+      This layout assumes the student organizes their week around due dates first and needs to see how estimated hours cluster on specific days to avoid last-minute cramming. It also assumes they prefer an uncluttered agenda view where adding new assignments happens in a temporary side drawer and active timing stays tucked into a compact bottom bar.
+    </footer>
+  </div>
+
+  <!-- Floating Persistent Bottom Timer Bar -->
+  <div class="floating-timer" role="region" aria-label="Active Timer Bar">
+    <div class="ft-left">
+      <strong>BMIS 301: ERD &amp; SQL Normalization Lab</strong>
+      <span>If &lt; 1 min elapsed: "Study at least 1 minute to log a session."</span>
+    </div>
+    <div class="ft-clock">00:18:42</div>
+    <div class="ft-actions">
+      <button class="btn btn-light" type="button">Pause</button>
+      <button class="btn btn-accent" type="button">Log Session</button>
+      <button class="btn btn-light" type="button">Complete</button>
+    </div>
+  </div>
+</body>
+</html>

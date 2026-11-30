@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Option 1 — Card Grid Dashboard | Study-Time Estimator Mockup</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --border: #dfe4ec;
+      --text: #14213d;
+      --muted: #5c677d;
+      --primary: #1d4ed8;
+      --primary-soft: #e8efff;
+      --success: #15803d;
+      --success-soft: #e7f6ec;
+      --warning: #b45309;
+      --warning-soft: #fef3c7;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .mockup-banner {
+      background: #14213d;
+      color: #f8fafc;
+      font-size: 12px;
+      padding: 8px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .container {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .summary-pills {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .pill span { color: var(--muted); font-weight: 500; }
+
+    /* Quick-Add Top Form */
+    .quick-add {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 24px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .quick-add-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .quick-add-head h2 {
+      margin: 0;
+      font-size: 15px;
+    }
+    .pace-note {
+      font-size: 12px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 2fr 1.1fr 1.1fr 1.1fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .field input, .field select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      background: #fff;
+      color: var(--text);
+    }
+    .btn {
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 9px 15px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline { background: #fff; border-color: var(--border); color: var(--text); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-warning { background: var(--warning-soft); color: var(--warning); border-color: #fde68a; }
+    .inline-validation {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .hint { color: var(--muted); }
+    .error-sample {
+      color: var(--danger);
+      background: var(--danger-soft);
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-weight: 500;
+    }
+
+    /* Card Grid */
+    .section-title {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 18px;
+      margin-bottom: 28px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .card.running {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .tag {
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: #eef2f6;
+      color: #334155;
+    }
+    .diff-high { background: #fee2e2; color: #991b1b; }
+    .diff-med { background: #fef3c7; color: #92400e; }
+    .diff-low { background: #e7f6ec; color: #166534; }
+    .due { color: var(--muted); font-weight: 600; }
+    .card h3 {
+      margin: 8px 0 4px;
+      font-size: 16px;
+    }
+    .calibration-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--primary);
+      background: var(--primary-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .baseline-note {
+      display: inline-block;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .progress-wrap {
+      font-size: 13px;
+    }
+    .progress-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .progress-labels span { color: var(--muted); font-weight: 500; }
+    .progress-bar {
+      height: 8px;
+      background: #e9eef5;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+    }
+
+    .timer-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .timer-readout {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .timer-sub {
+      font-size: 11px;
+      color: var(--danger);
+      margin-top: 2px;
+    }
+    .card-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Pace Calibration Strip */
+    .pace-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .pace-item strong { display: block; font-size: 14px; }
+    .pace-item span { font-size: 12px; color: var(--muted); }
+
+    /* Assumptions Footer */
+    .assumptions {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      font-size: 14px;
+    }
+    .assumptions strong { display: block; margin-bottom: 4px; color: #78350f; }
+
+    @media (max-width: 860px) {
+      .form-grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="mockup-banner">
+    <span><strong>Throwaway Mockup — Option 1:</strong> Action-First Card Grid</span>
+    <span>Static HTML Preview (no live app code)</span>
+  </div>
+
+  <div class="container">
+    <header>
+      <div>
+        <h1>Study-Time Estimator</h1>
+        <p>Plan realistic study blocks and track actual pace across your courses.</p>
+      </div>
+      <div class="summary-pills">
+        <div class="pill">4 <span>active tasks</span></div>
+        <div class="pill">11.8 hrs <span>remaining est.</span></div>
+        <div class="pill">1 <span>timer running</span></div>
+      </div>
+    </header>
+
+    <!-- S1: Quick-Add Assignment & Estimate Bar -->
+    <section class="quick-add" aria-label="Add Assignment">
+      <div class="quick-add-head">
+        <h2>Add &amp; Estimate Assignment</h2>
+        <span class="pace-note">Adjusted based on your past pace: Problem Set (1.25&times;)</span>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="title">Assignment Title</label>
+          <input id="title" type="text" value="MATH 258: Taylor Series Problem Set #7" />
+        </div>
+        <div class="field">
+          <label for="type">Type</label>
+          <select id="type">
+            <option selected>Problem Set</option>
+            <option>Reading</option>
+            <option>Essay</option>
+            <option>Exam</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="diff">Difficulty</label>
+          <select id="diff">
+            <option>Low (-25%)</option>
+            <option>Medium (Baseline)</option>
+            <option selected>High (+50% vs Medium)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="due">Due Date</label>
+          <input id="due" type="date" value="2026-12-04" />
+        </div>
+        <button class="btn btn-primary" type="button">Estimate (3.8 hrs)</button>
+      </div>
+      <div class="inline-validation">
+        <span class="hint">Preview: 2.0h Medium baseline &times; 1.5 (High difficulty) &times; 1.25 (your Problem Set pace) = <strong>3.8 hrs</strong></span>
+        <span class="error-sample">Validation state example: "Enter a title and a future due date."</span>
+      </div>
+    </section>
+
+    <!-- Dashboard Grid -->
+    <h2 class="section-title">Active Assignments</h2>
+    <div class="card-grid">
+      <!-- Card 1: Timer Running -->
+      <article class="card running">
+        <div>
+          <div class="card-top">
+            <div>
+              <span class="tag">Problem Set</span>
+              <span class="tag diff-high">High (+50%)</span>
+            </div>
+            <span class="due">Due Tue, Dec 1</span>
+          </div>
+          <h3>BMIS 301: ERD &amp; SQL Normalization Lab</h3>
+          <span class="calibration-badge">Adjusted based on your past pace (1.25&times;)</span>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-labels">
+            <span>2h 15m logged</span>
+            <span>of 3h 45m est.</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width: 60%;"></div>
+          </div>
+        </div>
+
+        <div class="timer-box">
+          <div>
+            <div class="timer-readout">00:18:42</div>
+            <div style="font-size: 11px; color: var(--primary); font-weight: 600;">Timer running</div>
+          </div>
+          <div class="card-actions">
+            <button class="btn btn-warning" type="button">Pause</button>
+            <button class="btn btn-primary" type="button">Log Session</button>
+          </div>
+        </div>
+
+        <div class="card-actions" style="justify-content: flex-end;">
+          <button class="btn btn-outline" type="button">Complete</button>
+        </div>
+      </article>
+
+      <!-- Card 2: < 1 min guard example -->
+      <article class="card">
+        <div>
+          <div class="card-top">
+            <div>
+              <span class="tag">Essay</span>
+              <span class="tag diff-med">Medium</span>
+            </div>
+            <span class="due">Due Thu, Dec 3</span>
+          </div>
+          <h3>ENGL 101: Rhetorical Analysis Final Draft</h3>
+          <span class="calibration-badge">Adjusted based on your past pace (1.15&times;)</span>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-labels">
+            <span>1h 10m logged</span>
+            <span>of 4h 35m est.</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width: 25%;"></div>
+          </div>
+        </div>
+
+        <div class="timer-box">
+          <div>
+            <div class="timer-readout">00:00:34</div>
+            <div class="timer-sub">Study at least 1 minute to log a session.</div>
+          </div>
+          <div class="card-actions">
+            <button class="btn btn-warning" type="button">Pause</button>
+            <button class="btn btn-outline" type="button">Log Session</button>
+          </div>
+        </div>
+
+        <div class="card-actions" style="justify-content: flex-end;">
+          <button class="btn btn-outline" type="button">Complete</button>
+        </div>
+      </article>
+
+      <!-- Card 3: Baseline (No past completed tasks of this type) -->
+      <article class="card">
+        <div>
+          <div class="card-top">
+            <div>
+              <span class="tag">Exam</span>
+              <span class="tag diff-high">High (+50%)</span>
+            </div>
+            <span class="due">Due Mon, Dec 7</span>
+          </div>
+          <h3>BIOL 205: Cellular Respiration Midterm</h3>
+          <span class="baseline-note">Default baseline estimate (no Exams completed yet)</span>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-labels">
+            <span>0h 00m logged</span>
+            <span>of 6h 00m est.</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="card-actions" style="justify-content: space-between;">
+          <button class="btn btn-primary" type="button">Start Timer</button>
+          <button class="btn btn-outline" type="button">Complete</button>
+        </div>
+      </article>
+    </div>
+
+    <!-- S3: Saved Pace Calibration Summary -->
+    <h2 class="section-title">Your Personal Pace Multipliers (Updated on Complete)</h2>
+    <section class="pace-strip">
+      <div class="pace-item">
+        <strong>Problem Set: 1.25&times;</strong>
+        <span>Based on 3 completed assignments</span>
+      </div>
+      <div class="pace-item">
+        <strong>Essay: 1.15&times;</strong>
+        <span>Based on 2 completed assignments</span>
+      </div>
+      <div class="pace-item">
+        <strong>Reading: 0.90&times;</strong>
+        <span>Based on 4 completed assignments</span>
+      </div>
+      <div class="pace-item">
+        <strong>Exam: 1.00&times; (Baseline)</strong>
+        <span>0 completed yet — no badge shown</span>
+      </div>
+    </section>
+
+    <footer class="assumptions">
+      <strong>What this mockup assumes about the user:</strong>
+      This layout assumes the student prefers seeing all upcoming assignments side-by-side so they can compare deadlines and progress bars at a glance before picking what to study. It also assumes they switch between courses frequently and want to start, pause, or log a timer directly on any card without leaving the main dashboard.
+    </footer>
+  </div>
+</body>
+</html>

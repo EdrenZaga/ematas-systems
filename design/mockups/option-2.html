@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Option 2 — Split-Screen Focus Workspace | Study-Time Estimator Mockup</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --dark: #0f172a;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0f766e;
+      --accent-soft: #ccfbf1;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .mockup-banner {
+      background: var(--dark);
+      color: #f8fafc;
+      font-size: 12px;
+      padding: 8px 24px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .workspace {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 400px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    /* Left Pane: Sticky Focus Studio */
+    .left-pane {
+      position: sticky;
+      top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .focus-card {
+      background: var(--dark);
+      color: #f8fafc;
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+    }
+    .focus-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #5eead4;
+      font-weight: 700;
+    }
+    .focus-card h1 {
+      font-size: 19px;
+      margin: 8px 0 4px;
+    }
+    .focus-meta {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-bottom: 16px;
+    }
+    .big-timer {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 46px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .focus-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .btn {
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-teal { background: #14b8a6; color: #042f2e; }
+    .btn-slate { background: #334155; color: #f8fafc; }
+    .btn-ghost-light {
+      width: 100%;
+      background: transparent;
+      border-color: #475569;
+      color: #e2e8f0;
+    }
+    .dark-progress {
+      margin-bottom: 14px;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .dark-bar {
+      height: 8px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .dark-bar > div {
+      height: 100%;
+      background: #2dd4bf;
+    }
+    .min-guard {
+      font-size: 12px;
+      color: #fca5a5;
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    /* Left Pane Secondary Card: Estimator */
+    .estimator-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+    .estimator-card h2 {
+      margin: 0 0 12px;
+      font-size: 15px;
+    }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .error-inline {
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 12px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      font-weight: 500;
+    }
+
+    /* Right Pane: Assignment Queue */
+    .right-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .queue-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .queue-header h2 { margin: 0; font-size: 20px; }
+    .pace-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pace-pill {
+      font-size: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-weight: 600;
+    }
+    .queue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .queue-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 14px;
+      align-items: center;
+    }
+    .queue-item.selected {
+      border-color: var(--accent);
+      background: #f0fdfa;
+    }
+    .badges {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .b-type { background: #e2e8f0; padding: 2px 8px; border-radius: 6px; }
+    .b-cal { background: var(--accent-soft); color: var(--accent); padding: 2px 8px; border-radius: 999px; }
+    .b-base { background: #f1f5f9; color: var(--muted); padding: 2px 8px; border-radius: 999px; }
+    .queue-item h3 { margin: 0 0 4px; font-size: 16px; }
+    .queue-sub { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+    .mini-bar {
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      max-width: 340px;
+    }
+    .mini-bar > div { height: 100%; background: var(--accent); }
+    .btn-outline {
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-primary-small {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .completed-box {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .completed-box strong { color: var(--text); }
+
+    .assumptions {
+      max-width: 1200px;
+      margin: 0 auto 28px;
+      padding: 0 24px;
+    }
+    .assumptions-box {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      font-size: 14px;
+    }
+    .assumptions-box strong { display: block; margin-bottom: 4px; color: #78350f; }
+
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: 1fr; }
+      .left-pane { position: static; }
+    }
+  </style>
+</head>
+<body>
+  <div class="mockup-banner">
+    <span><strong>Throwaway Mockup — Option 2:</strong> Split-Screen Focus Workspace</span>
+    <span>Static HTML Preview (no live app code)</span>
+  </div>
+
+  <main class="workspace">
+    <!-- Left Pane: Persistent Focus Timer + Quick Estimator -->
+    <aside class="left-pane">
+      <section class="focus-card">
+        <div class="focus-label">Active Study Session</div>
+        <h1>BMIS 301: ERD &amp; SQL Normalization Lab</h1>
+        <div class="focus-meta">Problem Set &bull; High Difficulty (+50%) &bull; Due Dec 1</div>
+
+        <div class="big-timer">00:27:15</div>
+
+        <div class="dark-progress">
+          <div style="display:flex; justify-content:space-between;">
+            <span>Logged: 1h 45m</span>
+            <span>Estimate: 3h 45m (1.25&times; pace)</span>
+          </div>
+          <div class="dark-bar"><div style="width: 47%;"></div></div>
+        </div>
+
+        <div class="focus-controls">
+          <button class="btn btn-slate" type="button">Pause</button>
+          <button class="btn btn-teal" type="button">Log Session</button>
+        </div>
+        <button class="btn btn-ghost-light" type="button">Mark Assignment Complete</button>
+        <div class="min-guard">Rule preview: if &lt; 00:01:00, show "Study at least 1 minute to log a session."</div>
+      </section>
+
+      <section class="estimator-card">
+        <h2>Estimate New Assignment</h2>
+        <div class="stack">
+          <div>
+            <label for="t2">Title</label>
+            <input id="t2" type="text" placeholder="e.g., ECON 201 Reading Ch. 12" />
+          </div>
+          <div class="row-2">
+            <div>
+              <label for="type2">Type</label>
+              <select id="type2">
+                <option>Reading</option>
+                <option selected>Problem Set</option>
+                <option>Essay</option>
+                <option>Exam</option>
+              </select>
+            </div>
+            <div>
+              <label for="diff2">Difficulty</label>
+              <select id="diff2">
+                <option>Low</option>
+                <option selected>Medium</option>
+                <option>High (+50%)</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label for="due2">Due Date</label>
+            <input id="due2" type="date" value="2026-11-20" />
+          </div>
+          <div class="error-inline">Enter a title and a future due date.</div>
+          <button class="btn btn-primary-small" type="button">Estimate &amp; Add to Queue</button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right Pane: Assignment Queue -->
+    <section class="right-pane">
+      <div class="queue-header">
+        <h2>Assignment Queue</h2>
+        <div class="pace-pills">
+          <span class="pace-pill">Problem Set: 1.25&times;</span>
+          <span class="pace-pill">Essay: 1.15&times;</span>
+          <span class="pace-pill">Reading: 0.90&times;</span>
+        </div>
+      </div>
+
+      <div class="queue-list">
+        <article class="queue-item selected">
+          <div>
+            <div class="badges">
+              <span class="b-type">Problem Set</span>
+              <span class="b-type">High (+50%)</span>
+              <span class="b-cal">Adjusted based on your past pace</span>
+            </div>
+            <h3>BMIS 301: ERD &amp; SQL Normalization Lab</h3>
+            <div class="queue-sub">Due Tue, Dec 1 &bull; 1h 45m logged of 3h 45m est.</div>
+            <div class="mini-bar"><div style="width: 47%;"></div></div>
+          </div>
+          <button class="btn btn-primary-small" type="button">Timing Now</button>
+        </article>
+
+        <article class="queue-item">
+          <div>
+            <div class="badges">
+              <span class="b-type">Reading</span>
+              <span class="b-type">Low</span>
+              <span class="b-cal">Adjusted based on your past pace</span>
+            </div>
+            <h3>ECON 201: Chapter 11 Monetary Policy Summary</h3>
+            <div class="queue-sub">Due Wed, Dec 2 &bull; 25m logged of 1h 05m est.</div>
+            <div class="mini-bar"><div style="width: 38%;"></div></div>
+          </div>
+          <button class="btn btn-outline" type="button">Start Timer</button>
+        </article>
+
+        <article class="queue-item">
+          <div>
+            <div class="badges">
+              <span class="b-type">Essay</span>
+              <span class="b-type">Medium</span>
+              <span class="b-cal">Adjusted based on your past pace</span>
+            </div>
+            <h3>ENGL 101: Rhetorical Analysis Peer Revision</h3>
+            <div class="queue-sub">Due Thu, Dec 3 &bull; 0m logged of 3h 30m est.</div>
+            <div class="mini-bar"><div style="width: 0%;"></div></div>
+          </div>
+          <button class="btn btn-outline" type="button">Start Timer</button>
+        </article>
+
+        <article class="queue-item">
+          <div>
+            <div class="badges">
+              <span class="b-type">Exam</span>
+              <span class="b-type">High (+50%)</span>
+              <span class="b-base">Baseline estimate (no completed Exams yet)</span>
+            </div>
+            <h3>BIOL 205: Cellular Respiration Midterm</h3>
+            <div class="queue-sub">Due Mon, Dec 7 &bull; 0m logged of 6h 00m est.</div>
+            <div class="mini-bar"><div style="width: 0%;"></div></div>
+          </div>
+          <button class="btn btn-outline" type="button">Start Timer</button>
+        </article>
+      </div>
+
+      <div class="completed-box">
+        <strong>Recently Completed:</strong> <em>BMIS 301: Use Case Diagram</em> (Estimated 2h 00m &rarr; Actual 2h 30m) &bull; Saved <strong>1.25&times;</strong> pace multiplier for Problem Sets.
+      </div>
+    </section>
+  </main>
+
+  <div class="assumptions">
+    <footer class="assumptions-box">
+      <strong>What this mockup assumes about the user:</strong>
+      This layout assumes the student studies one assignment at a time in focused blocks and wants a persistent, high-contrast timer always visible while they work. It also assumes they benefit from separating the "active study studio" on the left from the upcoming task queue on the right so they are not distracted by other assignments mid-session.
+    </footer>
+  </div>
+</body>
+</html>
