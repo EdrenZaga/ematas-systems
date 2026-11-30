@@ -1,14 +1,13 @@
-# [your name]: Systems Analysis and Design project
+# Edren Matas: Systems Analysis and Design project
 
 ## Context
 
-*Fill this in during Lab 3 and keep it current. Sprint reviews are read against it. Note what
-changed and why when you revise it.*
+*Updated for Sprint 1 after completing v1 of Study-Time Estimator.*
 
-- **My user:** who the system is for (a role and an organization, no personal names)
-- **Their problem:** what goes wrong today, in one or two sentences
-- **The system:** what it does for them, in one sentence
-- **Working alone or in a pair:** (if a pair, your partner's name)
+- **My user:** Gonzaga University undergraduate students balancing multiple demanding courses.
+- **Their problem:** Students often guess how long assignments will take or abandon complicated time-tracking tools, leading to inaccurate workload estimates and last-minute cramming.
+- **The system:** Study-Time Estimator—a zero-login web app that estimates study hours by assignment type and difficulty, tracks actual sessions with a built-in timer, and calibrates future estimates to the student's personal pace.
+- **Working alone or in a pair:** Working alone.
 
 ## Where the work lives
 
