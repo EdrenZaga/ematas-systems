@@ -7,20 +7,20 @@ Build the **Study-Time Estimator** in `app/` using Next.js (App Router, TypeScri
 
 ---
 
-## Task 1: Initialize Next.js, TypeScript, Tailwind CSS, and Vitest in `app/` (20 min)
+## [x] Task 1: Initialize Next.js, TypeScript, Tailwind CSS, and Vitest in `app/` (20 min)
 - **Satisfies:** Project foundation (`specs/v1-spec.md` stack decision, `CLAUDE.md` testing requirement)
 - **Work:**
-  - Scaffold a Next.js (TypeScript + Tailwind CSS + App Router) project inside `app/`.
-  - Add Vitest (`vitest` + `@vitejs/plugin-react` or Node/jsdom config) and wire `"test": "vitest run"` in `app/package.json`.
-  - Verify the starter page renders at `http://localhost:3000`.
+  - [x] Scaffold a Next.js (TypeScript + Tailwind CSS + App Router) project inside `app/`.
+  - [x] Add Vitest (`vitest` + `@vitejs/plugin-react` or Node/jsdom config) and wire `"test": "vitest run"` in `app/package.json`.
+  - [x] Verify the starter page renders at `http://localhost:3000`.
 
-## Task 2: Define data types and baseline estimate constants (15 min)
+## [x] Task 2: Define data types and baseline estimate constants (15 min)
 - **Satisfies:**
   - **S1 (AC 1):** Assignment fields (`id`, `title`, `type`, `difficulty`, `dueDate`, `estimatedMinutes`, `loggedMinutes`, `status`, `isCalibrated`) and `PaceProfile`
   - **S1 (AC 3):** Difficulty multipliers (`Medium = 1.0`, `High = 1.5` for +50% vs. Medium, `Low = 0.75`)
   - **S3 (AC 3):** Default baseline minutes per assignment type (`Reading`, `Problem Set`, `Essay`, `Exam`)
 - **Work:**
-  - Create `app/src/lib/types.ts` and `app/src/lib/constants.ts`.
+  - [x] Create `app/src/lib/types.ts` and `app/src/lib/constants.ts`.
 
 ## Task 3: Build & test validation and study-time estimation logic (25 min)
 - **Satisfies:**
