@@ -65,13 +65,13 @@ Build the **Study-Time Estimator** in `app/` using Next.js (App Router, TypeScri
 - **Work:**
   - [x] Create `app/src/components/AssignmentQueue.tsx` showing active tasks, pace multiplier pills, and a `"Recently Completed"` section.
 
-## Task 8: Implement the Sticky Focus Timer Studio (30 min)
+## [x] Task 8: Implement the Sticky Focus Timer Studio (30 min)
 - **Satisfies:**
   - **S2 (AC 1):** Clicking `"Start Timer"` loads the assignment in the left focus pane, counts up in real time (`HH:MM:SS`), and displays `"Pause"` (and Resume) and `"Log Session"` buttons
   - **S2 (AC 2):** Clicking `"Log Session"` adds elapsed whole minutes to the assignment's `loggedMinutes`, updates the progress bar, and resets the session timer
   - **S2 (AC 3):** Clicking `"Log Session"` with less than 1 minute elapsed does NOT log a 0-minute session and displays `"Study at least 1 minute to log a session."`
 - **Work:**
-  - Create `app/src/components/FocusTimerPane.tsx` using timestamp-based elapsed tracking (`Date.now()`) so the timer stays accurate even if the browser tab is throttled.
+  - [x] Create `app/src/components/FocusTimerPane.tsx` using timestamp-based elapsed tracking (`Date.now()`) so the timer stays accurate even if the browser tab is throttled.
 
 ## Task 9: Wire `"Complete"` workflow & live pace recalibration (20 min)
 - **Satisfies:**

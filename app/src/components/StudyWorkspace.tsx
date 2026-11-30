@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { AssignmentForm } from "@/components/AssignmentForm";
 import { AssignmentQueue } from "@/components/AssignmentQueue";
-import { formatDuration, formatHours } from "@/lib/estimator";
+import { FocusTimerPane } from "@/components/FocusTimerPane";
+import { formatDuration } from "@/lib/estimator";
 import {
   getAssignmentsSnapshot,
   getPaceProfileSnapshot,
@@ -12,6 +13,11 @@ import {
   saveAssignments,
   subscribeStorage,
 } from "@/lib/storage";
+import {
+  SHORT_SESSION_ERROR,
+  computeElapsedMs,
+  getMinutesToLog,
+} from "@/lib/timer";
 import type { Assignment } from "@/lib/types";
 
 const emptySubscribe = () => () => {};
@@ -36,28 +42,122 @@ export function StudyWorkspace() {
     getPaceProfileSnapshot,
     getServerPaceProfileSnapshot,
   );
+
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<
     string | null
   >(null);
+  const [isRunning, setIsRunning] = useState(false);
+  const [startedAtMs, setStartedAtMs] = useState<number | null>(null);
+  const [accumulatedMs, setAccumulatedMs] = useState(0);
+  const [nowMs, setNowMs] = useState(0);
+  const [timerError, setTimerError] = useState<string | null>(null);
+  const [timerNotice, setTimerNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isRunning) {
+      return;
+    }
+    const intervalId = window.setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      if (
+        timerError &&
+        getMinutesToLog(
+          computeElapsedMs(accumulatedMs, startedAtMs, true, current),
+        ) !== null
+      ) {
+        setTimerError(null);
+      }
+    }, 250);
+    return () => window.clearInterval(intervalId);
+  }, [accumulatedMs, isRunning, startedAtMs, timerError]);
 
   const selectedAssignment =
     assignments.find(
       (item) => item.id === selectedAssignmentId && item.status === "Active",
     ) ?? null;
 
-  const selectedProgressPct = selectedAssignment
-    ? Math.min(
-        100,
-        Math.round(
-          (selectedAssignment.loggedMinutes /
-            Math.max(1, selectedAssignment.estimatedMinutes)) *
-            100,
-        ),
-      )
-    : 0;
+  const elapsedMs = computeElapsedMs(
+    accumulatedMs,
+    startedAtMs,
+    isRunning,
+    nowMs,
+  );
 
   function handleAddAssignment(newAssignment: Assignment) {
     saveAssignments([newAssignment, ...assignments]);
+  }
+
+  function handleSelectAssignment(assignmentId: string) {
+    if (
+      assignmentId === selectedAssignmentId &&
+      (isRunning || elapsedMs > 0)
+    ) {
+      return;
+    }
+    const now = Date.now();
+    setSelectedAssignmentId(assignmentId);
+    setAccumulatedMs(0);
+    setStartedAtMs(now);
+    setNowMs(now);
+    setIsRunning(true);
+    setTimerError(null);
+    setTimerNotice(null);
+  }
+
+  function handleTogglePause() {
+    if (!selectedAssignment) {
+      return;
+    }
+    const now = Date.now();
+    if (isRunning) {
+      setAccumulatedMs(
+        computeElapsedMs(accumulatedMs, startedAtMs, true, now),
+      );
+      setStartedAtMs(null);
+      setNowMs(now);
+      setIsRunning(false);
+    } else {
+      setStartedAtMs(now);
+      setNowMs(now);
+      setIsRunning(true);
+      setTimerNotice(null);
+    }
+  }
+
+  function handleLogSession() {
+    if (!selectedAssignment) {
+      return;
+    }
+    const now = Date.now();
+    const currentElapsedMs = computeElapsedMs(
+      accumulatedMs,
+      startedAtMs,
+      isRunning,
+      now,
+    );
+    const minutesToLog = getMinutesToLog(currentElapsedMs);
+
+    if (minutesToLog === null) {
+      setTimerError(SHORT_SESSION_ERROR);
+      return;
+    }
+
+    const updatedAssignments = assignments.map((item) =>
+      item.id === selectedAssignment.id
+        ? { ...item, loggedMinutes: item.loggedMinutes + minutesToLog }
+        : item,
+    );
+    saveAssignments(updatedAssignments);
+
+    setIsRunning(false);
+    setStartedAtMs(null);
+    setAccumulatedMs(0);
+    setNowMs(now);
+    setTimerError(null);
+    setTimerNotice(
+      `Logged ${formatDuration(minutesToLog)} to "${selectedAssignment.title}".`,
+    );
   }
 
   return (
@@ -80,84 +180,16 @@ export function StudyWorkspace() {
       </header>
 
       <main className="max-w-6xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-[400px_1fr] gap-6 items-start">
-        {/* Left Pane: Sticky Focus Studio & Estimator */}
         <aside className="lg:sticky lg:top-6 flex flex-col gap-5">
-          <section
-            aria-label="Active Study Session"
-            className="bg-slate-900 text-slate-50 rounded-xl p-6 shadow-lg"
-          >
-            <div className="text-[11px] uppercase tracking-wider font-bold text-teal-300">
-              Active Study Session
-            </div>
-            {selectedAssignment ? (
-              <>
-                <h2 className="text-lg font-semibold mt-2">
-                  {selectedAssignment.title}
-                </h2>
-                <p className="text-sm text-slate-300 mt-1">
-                  {selectedAssignment.type} &bull; {selectedAssignment.difficulty}{" "}
-                  &bull; Due {selectedAssignment.dueDate}
-                </p>
-
-                <div className="mt-4 rounded-lg bg-white/5 border border-white/15 py-4 px-3 text-center font-mono text-4xl font-bold tracking-wide text-slate-100">
-                  00:00:00
-                </div>
-
-                <div className="mt-4 text-xs text-slate-300">
-                  <div className="flex justify-between">
-                    <span>
-                      Logged: {formatDuration(selectedAssignment.loggedMinutes)}
-                    </span>
-                    <span>
-                      Est: {formatHours(selectedAssignment.estimatedMinutes)}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 h-2 rounded-full bg-slate-800 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-teal-400 transition-all"
-                      style={{ width: `${selectedProgressPct}%` }}
-                    />
-                  </div>
-                </div>
-
-                <p className="mt-3 text-xs text-teal-200/80 text-center">
-                  Live timer ticking, Pause, and Log Session controls will be
-                  activated in Task 8.
-                </p>
-              </>
-            ) : (
-              <>
-                <h2 className="text-lg font-semibold mt-2">
-                  No active assignment selected
-                </h2>
-                <p className="text-sm text-slate-300 mt-1">
-                  Click Start Timer on any assignment on the right to load it
-                  into your focus studio.
-                </p>
-
-                <div className="mt-4 rounded-lg bg-white/5 border border-white/15 py-4 px-3 text-center font-mono text-4xl font-bold tracking-wide text-slate-200">
-                  00:00:00
-                </div>
-              </>
-            )}
-
-            <div className="mt-4 grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                disabled
-                className="rounded-lg bg-slate-700/60 text-slate-400 py-2.5 px-3 text-sm font-semibold cursor-not-allowed"
-              >
-                Pause
-              </button>
-              <button
-                type="button"
-                disabled
-                className="rounded-lg bg-teal-500/30 text-teal-200/60 py-2.5 px-3 text-sm font-semibold cursor-not-allowed"
-              >
-                Log Session
-              </button>
-            </div>
-          </section>
+          <FocusTimerPane
+            assignment={selectedAssignment}
+            isRunning={isRunning}
+            elapsedMs={elapsedMs}
+            timerError={timerError}
+            timerNotice={timerNotice}
+            onTogglePause={handleTogglePause}
+            onLogSession={handleLogSession}
+          />
 
           <AssignmentForm
             paceProfile={paceProfile}
@@ -170,7 +202,7 @@ export function StudyWorkspace() {
           paceProfile={paceProfile}
           hasLoaded={hasLoaded}
           selectedAssignmentId={selectedAssignmentId}
-          onSelectAssignment={setSelectedAssignmentId}
+          onSelectAssignment={handleSelectAssignment}
         />
       </main>
     </div>
