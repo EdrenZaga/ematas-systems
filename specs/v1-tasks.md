@@ -80,8 +80,8 @@ Build the **Study-Time Estimator** in `app/` using Next.js (App Router, TypeScri
 - **Work:**
   - [x] Connect completion actions in both `FocusTimerPane.tsx` and `AssignmentQueue.tsx`, updating `PaceProfile` and showing feedback on the updated multiplier.
 
-## Task 10: Final acceptance-criteria walkthrough, test run, and build check (20 min)
+## [x] Task 10: Final acceptance-criteria walkthrough, test run, and build check (20 min)
 - **Satisfies:** All **S1**, **S2**, and **S3** acceptance criteria + `CLAUDE.md` Definition of Done
 - **Work:**
-  - Run `cd app && npm test` and `cd app && npm run build` to verify TypeScript types, Tailwind build, and unit tests pass cleanly.
-  - Walk through every acceptance criterion in `specs/user-stories.md` inside the running app (`npm run dev`).
+  - [x] Run `cd app && npm test` and `cd app && npm run build` to verify TypeScript types, Tailwind build, and unit tests pass cleanly.
+  - [x] Walk through every acceptance criterion in `specs/user-stories.md` inside the running app (`npm run dev`).
