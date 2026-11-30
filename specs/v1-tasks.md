@@ -57,13 +57,13 @@ Build the **Study-Time Estimator** in `app/` using Next.js (App Router, TypeScri
 - **Work:**
   - [x] Create `app/src/components/AssignmentForm.tsx` and connect it to dashboard state.
 
-## Task 7: Implement the Assignment Queue & Pace Summary (25 min)
+## [x] Task 7: Implement the Assignment Queue & Pace Summary (25 min)
 - **Satisfies:**
   - **S1 (AC 1):** Display saved tasks with due date, difficulty, and estimated hours on the dashboard
   - **S2 (AC 1, AC 2):** Display `"Start Timer"` button and logged vs. estimated progress bar on each active task
   - **S3 (AC 2, AC 3):** Show `"Adjusted based on your past pace"` badge on calibrated assignments and no calibration badge on uncalibrated baseline assignments
 - **Work:**
-  - Create `app/src/components/AssignmentQueue.tsx` showing active tasks, pace multiplier pills, and a `"Recently Completed"` section.
+  - [x] Create `app/src/components/AssignmentQueue.tsx` showing active tasks, pace multiplier pills, and a `"Recently Completed"` section.
 
 ## Task 8: Implement the Sticky Focus Timer Studio (30 min)
 - **Satisfies:**

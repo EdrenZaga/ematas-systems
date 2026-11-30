@@ -1,7 +1,8 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { AssignmentForm } from "@/components/AssignmentForm";
+import { AssignmentQueue } from "@/components/AssignmentQueue";
 import { formatDuration, formatHours } from "@/lib/estimator";
 import {
   getAssignmentsSnapshot,
@@ -11,7 +12,7 @@ import {
   saveAssignments,
   subscribeStorage,
 } from "@/lib/storage";
-import { ASSIGNMENT_TYPES, type Assignment } from "@/lib/types";
+import type { Assignment } from "@/lib/types";
 
 const emptySubscribe = () => () => {};
 
@@ -35,6 +36,25 @@ export function StudyWorkspace() {
     getPaceProfileSnapshot,
     getServerPaceProfileSnapshot,
   );
+  const [selectedAssignmentId, setSelectedAssignmentId] = useState<
+    string | null
+  >(null);
+
+  const selectedAssignment =
+    assignments.find(
+      (item) => item.id === selectedAssignmentId && item.status === "Active",
+    ) ?? null;
+
+  const selectedProgressPct = selectedAssignment
+    ? Math.min(
+        100,
+        Math.round(
+          (selectedAssignment.loggedMinutes /
+            Math.max(1, selectedAssignment.estimatedMinutes)) *
+            100,
+        ),
+      )
+    : 0;
 
   function handleAddAssignment(newAssignment: Assignment) {
     saveAssignments([newAssignment, ...assignments]);
@@ -69,17 +89,57 @@ export function StudyWorkspace() {
             <div className="text-[11px] uppercase tracking-wider font-bold text-teal-300">
               Active Study Session
             </div>
-            <h2 className="text-lg font-semibold mt-2">
-              No active assignment selected
-            </h2>
-            <p className="text-sm text-slate-300 mt-1">
-              Add an assignment and click Start Timer to track your study
-              session here.
-            </p>
+            {selectedAssignment ? (
+              <>
+                <h2 className="text-lg font-semibold mt-2">
+                  {selectedAssignment.title}
+                </h2>
+                <p className="text-sm text-slate-300 mt-1">
+                  {selectedAssignment.type} &bull; {selectedAssignment.difficulty}{" "}
+                  &bull; Due {selectedAssignment.dueDate}
+                </p>
 
-            <div className="mt-4 rounded-lg bg-white/5 border border-white/15 py-4 px-3 text-center font-mono text-4xl font-bold tracking-wide text-slate-200">
-              00:00:00
-            </div>
+                <div className="mt-4 rounded-lg bg-white/5 border border-white/15 py-4 px-3 text-center font-mono text-4xl font-bold tracking-wide text-slate-100">
+                  00:00:00
+                </div>
+
+                <div className="mt-4 text-xs text-slate-300">
+                  <div className="flex justify-between">
+                    <span>
+                      Logged: {formatDuration(selectedAssignment.loggedMinutes)}
+                    </span>
+                    <span>
+                      Est: {formatHours(selectedAssignment.estimatedMinutes)}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-2 rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-teal-400 transition-all"
+                      style={{ width: `${selectedProgressPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <p className="mt-3 text-xs text-teal-200/80 text-center">
+                  Live timer ticking, Pause, and Log Session controls will be
+                  activated in Task 8.
+                </p>
+              </>
+            ) : (
+              <>
+                <h2 className="text-lg font-semibold mt-2">
+                  No active assignment selected
+                </h2>
+                <p className="text-sm text-slate-300 mt-1">
+                  Click Start Timer on any assignment on the right to load it
+                  into your focus studio.
+                </p>
+
+                <div className="mt-4 rounded-lg bg-white/5 border border-white/15 py-4 px-3 text-center font-mono text-4xl font-bold tracking-wide text-slate-200">
+                  00:00:00
+                </div>
+              </>
+            )}
 
             <div className="mt-4 grid grid-cols-2 gap-2.5">
               <button
@@ -105,87 +165,13 @@ export function StudyWorkspace() {
           />
         </aside>
 
-        {/* Right Pane: Assignment Queue & Empty State */}
-        <section aria-label="Assignment Queue" className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-bold text-slate-900">
-              Assignment Queue
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              {ASSIGNMENT_TYPES.map((type) => {
-                const stats = paceProfile[type];
-                const label =
-                  stats.completedCount > 0
-                    ? `${stats.multiplier.toFixed(2)}×`
-                    : "Baseline";
-                return (
-                  <span
-                    key={type}
-                    className="text-xs font-semibold bg-white border border-slate-300 rounded-full px-3 py-1 text-slate-700"
-                  >
-                    {type}: {label}
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-
-          {!hasLoaded ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-500">
-              Loading your saved assignments...
-            </div>
-          ) : assignments.length === 0 ? (
-            <div className="bg-white border-2 border-dashed border-slate-300 rounded-xl p-10 text-center">
-              <div className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-teal-50 text-teal-700 font-bold text-lg mb-3">
-                +
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">
-                Add your first assignment
-              </h3>
-              <p className="text-sm text-slate-600 max-w-md mx-auto mt-1.5">
-                You don&apos;t have any assignments saved yet. Enter an
-                assignment&apos;s title, type, difficulty, and due date on the
-                left to get a realistic study-time estimate.
-              </p>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {assignments.map((item) => (
-                <article
-                  key={item.id}
-                  className="bg-white border border-slate-300 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-1.5 mb-1.5 text-[11px] font-semibold">
-                      <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-md">
-                        {item.type}
-                      </span>
-                      <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-md">
-                        {item.difficulty}
-                      </span>
-                      {item.isCalibrated && (
-                        <span className="bg-teal-50 text-teal-800 border border-teal-200 px-2 py-0.5 rounded-full">
-                          Adjusted based on your past pace
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="text-base font-bold text-slate-900">
-                      {item.title}
-                    </h3>
-                    <p className="text-sm text-slate-600">
-                      Due {item.dueDate} &bull; Estimated{" "}
-                      <strong>{formatHours(item.estimatedMinutes)}</strong> (
-                      {formatDuration(item.estimatedMinutes)})
-                    </p>
-                  </div>
-                  <span className="text-xs font-medium text-slate-500">
-                    Timer &amp; progress bar coming in Task 7–8
-                  </span>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
+        <AssignmentQueue
+          assignments={assignments}
+          paceProfile={paceProfile}
+          hasLoaded={hasLoaded}
+          selectedAssignmentId={selectedAssignmentId}
+          onSelectAssignment={setSelectedAssignmentId}
+        />
       </main>
     </div>
   );
