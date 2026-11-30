@@ -11,6 +11,21 @@ export interface StorageLike {
   setItem(key: string, value: string): void;
 }
 
+const EMPTY_ASSIGNMENTS: Assignment[] = [];
+const listeners = new Set<() => void>();
+
+let cachedAssignmentsRaw: string | null | undefined = undefined;
+let cachedAssignments: Assignment[] = EMPTY_ASSIGNMENTS;
+
+let cachedPaceRaw: string | null | undefined = undefined;
+let cachedPaceProfile: PaceProfile = DEFAULT_PACE_PROFILE;
+
+function emitStorageChange(): void {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
 function resolveStorage(customStorage?: StorageLike): StorageLike | null {
   if (customStorage) {
     return customStorage;
@@ -43,24 +58,24 @@ function isValidAssignment(item: unknown): item is Assignment {
 export function loadAssignments(customStorage?: StorageLike): Assignment[] {
   const storage = resolveStorage(customStorage);
   if (!storage) {
-    return [];
+    return EMPTY_ASSIGNMENTS;
   }
   try {
     const raw = storage.getItem(STORAGE_KEYS.ASSIGNMENTS);
     if (!raw) {
-      return [];
+      return EMPTY_ASSIGNMENTS;
     }
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) {
-      return [];
+      return EMPTY_ASSIGNMENTS;
     }
     return parsed.filter(isValidAssignment);
   } catch {
-    return [];
+    return EMPTY_ASSIGNMENTS;
   }
 }
 
-/** Saves assignments to localStorage. */
+/** Saves assignments to localStorage and notifies subscribers. */
 export function saveAssignments(
   assignments: Assignment[],
   customStorage?: StorageLike,
@@ -69,7 +84,13 @@ export function saveAssignments(
   if (!storage) {
     return;
   }
-  storage.setItem(STORAGE_KEYS.ASSIGNMENTS, JSON.stringify(assignments));
+  const serialized = JSON.stringify(assignments);
+  storage.setItem(STORAGE_KEYS.ASSIGNMENTS, serialized);
+  if (!customStorage) {
+    cachedAssignmentsRaw = serialized;
+    cachedAssignments = assignments;
+    emitStorageChange();
+  }
 }
 
 /** Loads the personal pace profile, filling missing types with defaults. */
@@ -108,7 +129,7 @@ export function loadPaceProfile(customStorage?: StorageLike): PaceProfile {
   }
 }
 
-/** Saves the personal pace profile to localStorage. */
+/** Saves the personal pace profile to localStorage and notifies subscribers. */
 export function savePaceProfile(
   profile: PaceProfile,
   customStorage?: StorageLike,
@@ -117,5 +138,63 @@ export function savePaceProfile(
   if (!storage) {
     return;
   }
-  storage.setItem(STORAGE_KEYS.PACE_PROFILE, JSON.stringify(profile));
+  const serialized = JSON.stringify(profile);
+  storage.setItem(STORAGE_KEYS.PACE_PROFILE, serialized);
+  if (!customStorage) {
+    cachedPaceRaw = serialized;
+    cachedPaceProfile = profile;
+    emitStorageChange();
+  }
+}
+
+/** Subscribes to localStorage updates for React useSyncExternalStore. */
+export function subscribeStorage(callback: () => void): () => void {
+  listeners.add(callback);
+  if (typeof window === "undefined") {
+    return () => {
+      listeners.delete(callback);
+    };
+  }
+  const onWindowStorage = () => {
+    cachedAssignmentsRaw = undefined;
+    cachedPaceRaw = undefined;
+    callback();
+  };
+  window.addEventListener("storage", onWindowStorage);
+  return () => {
+    listeners.delete(callback);
+    window.removeEventListener("storage", onWindowStorage);
+  };
+}
+
+export function getAssignmentsSnapshot(): Assignment[] {
+  if (typeof window === "undefined") {
+    return EMPTY_ASSIGNMENTS;
+  }
+  const raw = window.localStorage.getItem(STORAGE_KEYS.ASSIGNMENTS);
+  if (raw !== cachedAssignmentsRaw) {
+    cachedAssignmentsRaw = raw;
+    cachedAssignments = loadAssignments();
+  }
+  return cachedAssignments;
+}
+
+export function getServerAssignmentsSnapshot(): Assignment[] {
+  return EMPTY_ASSIGNMENTS;
+}
+
+export function getPaceProfileSnapshot(): PaceProfile {
+  if (typeof window === "undefined") {
+    return DEFAULT_PACE_PROFILE;
+  }
+  const raw = window.localStorage.getItem(STORAGE_KEYS.PACE_PROFILE);
+  if (raw !== cachedPaceRaw) {
+    cachedPaceRaw = raw;
+    cachedPaceProfile = loadPaceProfile();
+  }
+  return cachedPaceProfile;
+}
+
+export function getServerPaceProfileSnapshot(): PaceProfile {
+  return DEFAULT_PACE_PROFILE;
 }

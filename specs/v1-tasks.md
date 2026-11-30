@@ -41,12 +41,12 @@ Build the **Study-Time Estimator** in `app/` using Next.js (App Router, TypeScri
   - [x] Create `app/src/lib/storage.ts` and `app/src/lib/calibration.ts`.
   - [x] Write Vitest tests in `app/src/lib/calibration.test.ts`.
 
-## Task 5: Create the Split-Screen Workspace layout & empty state (25 min)
+## [x] Task 5: Create the Split-Screen Workspace layout & empty state (25 min)
 - **Satisfies:**
   - **design/mockups/option-2.html & design/decision.md:** Sticky left Focus Studio + Estimator pane and right Assignment Queue pane
   - **design/flow.md (`B -- No --> C`):** Empty state showing `"Add your first assignment"` when no assignments are saved
 - **Work:**
-  - Build the responsive two-column shell in `app/src/app/page.tsx` and layout styles in Tailwind CSS.
+  - [x] Build the responsive two-column shell in `app/src/app/page.tsx` and layout styles in Tailwind CSS.
 
 ## Task 6: Implement the "Estimate New Assignment" form (25 min)
 - **Satisfies:**
