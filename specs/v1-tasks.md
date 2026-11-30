@@ -32,14 +32,14 @@ Build the **Study-Time Estimator** in `app/` using Next.js (App Router, TypeScri
   - [x] Create `app/src/lib/estimator.ts` with pure functions (`validateAssignmentInput`, `calculateEstimateMinutes`, `formatDuration`).
   - [x] Write Vitest tests in `app/src/lib/estimator.test.ts` covering valid/invalid inputs, past dates, High vs. Medium (+50%), and calibrated vs. uncalibrated estimates.
 
-## Task 4: Build & test `localStorage` persistence and pace calibration helpers (20 min)
+## [x] Task 4: Build & test `localStorage` persistence and pace calibration helpers (20 min)
 - **Satisfies:**
   - **S2 (AC 2):** Persist updated `loggedMinutes` across refreshes
   - **S3 (AC 1):** On `"Complete"`, compare actual logged time to estimated time and update the saved personal pace multiplier for that assignment type (guarding against 0 logged minutes so multiplier does not collapse to `0`)
   - **v1-spec.md Data:** Store `Assignment[]` and `PaceProfile` in `localStorage`
 - **Work:**
-  - Create `app/src/lib/storage.ts` and `app/src/lib/calibration.ts`.
-  - Write Vitest tests in `app/src/lib/calibration.test.ts`.
+  - [x] Create `app/src/lib/storage.ts` and `app/src/lib/calibration.ts`.
+  - [x] Write Vitest tests in `app/src/lib/calibration.test.ts`.
 
 ## Task 5: Create the Split-Screen Workspace layout & empty state (25 min)
 - **Satisfies:**
