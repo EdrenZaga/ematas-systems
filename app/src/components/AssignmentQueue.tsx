@@ -14,6 +14,7 @@ interface AssignmentQueueProps {
   hasLoaded: boolean;
   selectedAssignmentId: string | null;
   completionNotice: string | null;
+  onFocusForm: () => void;
   onSelectAssignment: (assignmentId: string) => void;
   onCompleteAssignment: (assignmentId: string) => void;
 }
@@ -43,6 +44,7 @@ export function AssignmentQueue({
   hasLoaded,
   selectedAssignmentId,
   completionNotice,
+  onFocusForm,
   onSelectAssignment,
   onCompleteAssignment,
 }: AssignmentQueueProps) {
@@ -97,16 +99,20 @@ export function AssignmentQueue({
         </div>
       ) : assignments.length === 0 ? (
         <div className="bg-white border-2 border-dashed border-slate-300 rounded-xl p-10 text-center">
-          <div className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-teal-50 text-teal-700 font-bold text-lg mb-3">
-            +
-          </div>
-          <h3 className="text-lg font-bold text-slate-900">
+          <button
+            type="button"
+            onClick={onFocusForm}
+            className="inline-flex items-center gap-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm px-4 py-2.5 mb-3 transition-colors cursor-pointer"
+          >
+            <span aria-hidden="true" className="text-base leading-none">
+              +
+            </span>
             Add your first assignment
-          </h3>
-          <p className="text-sm text-slate-600 max-w-md mx-auto mt-1.5">
-            You don&apos;t have any assignments saved yet. Enter an
-            assignment&apos;s title, type, difficulty, and due date on the left
-            to get a realistic study-time estimate.
+          </button>
+          <p className="text-sm text-slate-600 max-w-md mx-auto">
+            Click above or fill out{" "}
+            <strong className="text-slate-800">Estimate New Assignment</strong>{" "}
+            on the left to calculate your study hours and start timing.
           </p>
         </div>
       ) : (

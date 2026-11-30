@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type RefObject } from "react";
+import { BASELINE_MINUTES, DIFFICULTY_MULTIPLIERS } from "@/lib/constants";
 import {
   calculateEstimate,
   formatDuration,
@@ -18,6 +19,7 @@ import {
 
 interface AssignmentFormProps {
   paceProfile: PaceProfile;
+  titleInputRef?: RefObject<HTMLInputElement | null>;
   onAddAssignment: (assignment: Assignment) => void;
 }
 
@@ -39,6 +41,7 @@ function createAssignmentId(): string {
  */
 export function AssignmentForm({
   paceProfile,
+  titleInputRef,
   onAddAssignment,
 }: AssignmentFormProps) {
   const [title, setTitle] = useState("");
@@ -104,6 +107,7 @@ export function AssignmentForm({
             Title
           </label>
           <input
+            ref={titleInputRef}
             id="assignment-title"
             type="text"
             value={title}
@@ -188,8 +192,16 @@ export function AssignmentForm({
               {formatDuration(preview.estimatedMinutes)})
             </span>
           </div>
+          <p className="mt-1 text-[11px] text-slate-500">
+            How it&apos;s calculated: {formatHours(BASELINE_MINUTES[type])} (
+            {type} baseline) &times;{" "}
+            {DIFFICULTY_MULTIPLIERS[difficulty].toFixed(2)} ({difficulty})
+            {preview.isCalibrated
+              ? ` × ${preview.appliedMultiplier.toFixed(2)} (your pace)`
+              : ""}
+          </p>
           {preview.isCalibrated && (
-            <div className="mt-1 inline-block rounded-full bg-teal-50 text-teal-800 border border-teal-200 px-2 py-0.5 text-[11px] font-semibold">
+            <div className="mt-1.5 inline-block rounded-full bg-teal-50 text-teal-800 border border-teal-200 px-2 py-0.5 text-[11px] font-semibold">
               Adjusted based on your past pace ({preview.appliedMultiplier.toFixed(2)}&times;)
             </div>
           )}

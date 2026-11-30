@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AssignmentForm } from "@/components/AssignmentForm";
 import { AssignmentQueue } from "@/components/AssignmentQueue";
 import { FocusTimerPane } from "@/components/FocusTimerPane";
@@ -45,6 +45,7 @@ export function StudyWorkspace() {
     getServerPaceProfileSnapshot,
   );
 
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<
     string | null
   >(null);
@@ -212,8 +213,8 @@ export function StudyWorkspace() {
               to your personal pace.
             </p>
           </div>
-          <span className="text-xs font-medium bg-slate-800 text-teal-300 px-3 py-1 rounded-full border border-slate-700">
-            Split-Screen Focus Workspace
+          <span className="text-xs text-slate-400">
+            v1 &bull; Saved locally in this browser
           </span>
         </div>
       </header>
@@ -233,6 +234,7 @@ export function StudyWorkspace() {
 
           <AssignmentForm
             paceProfile={paceProfile}
+            titleInputRef={titleInputRef}
             onAddAssignment={handleAddAssignment}
           />
         </aside>
@@ -243,6 +245,13 @@ export function StudyWorkspace() {
           hasLoaded={hasLoaded}
           selectedAssignmentId={selectedAssignmentId}
           completionNotice={completionNotice}
+          onFocusForm={() => {
+            titleInputRef.current?.scrollIntoView({
+              behavior: "smooth",
+              block: "center",
+            });
+            titleInputRef.current?.focus();
+          }}
           onSelectAssignment={handleSelectAssignment}
           onCompleteAssignment={handleCompleteAssignment}
         />

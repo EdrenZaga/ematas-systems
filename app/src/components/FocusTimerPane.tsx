@@ -178,6 +178,11 @@ export function FocusTimerPane({
               Log Session
             </button>
           </div>
+          <p className="mt-2.5 text-xs text-slate-400 text-center">
+            Step 1: Add an assignment below. Step 2: Click{" "}
+            <strong className="text-slate-200">Start Timer</strong> on a task to
+            enable Pause and Log Session.
+          </p>
         </>
       )}
     </section>
