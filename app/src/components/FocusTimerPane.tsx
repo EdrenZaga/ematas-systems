@@ -71,8 +71,8 @@ export function FocusTimerPane({
         <>
           <h2 className="text-lg font-semibold mt-2">{assignment.title}</h2>
           <p className="text-sm text-slate-300 mt-1">
-            {assignment.type} &bull; {assignment.difficulty} &bull; Due{" "}
-            {assignment.dueDate}
+            {assignment.courseCode ?? assignment.type} &bull;{" "}
+            {assignment.difficulty} &bull; Due {assignment.dueDate}
           </p>
 
           <div

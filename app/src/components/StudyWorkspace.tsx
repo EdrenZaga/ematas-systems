@@ -1,49 +1,69 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import type { User } from "@supabase/supabase-js";
 import { AssignmentForm } from "@/components/AssignmentForm";
 import { AssignmentQueue } from "@/components/AssignmentQueue";
+import { AuthPanel } from "@/components/AuthPanel";
 import { FocusTimerPane } from "@/components/FocusTimerPane";
-import { updatePaceProfileOnComplete } from "@/lib/calibration";
-import { formatDuration } from "@/lib/estimator";
+import { UpcomingHolidaysCard } from "@/components/UpcomingHolidaysCard";
+import { DEFAULT_PACE_PROFILE } from "@/lib/constants";
+import { formatDuration, getTodayLocalDateString } from "@/lib/estimator";
+import { getSupabaseClient } from "@/lib/supabase";
 import {
-  getAssignmentsSnapshot,
-  getPaceProfileSnapshot,
-  getServerAssignmentsSnapshot,
-  getServerPaceProfileSnapshot,
-  saveAssignments,
-  savePaceProfile,
-  subscribeStorage,
-} from "@/lib/storage";
+  createAssignment,
+  createCourse,
+  createStudySession,
+  fetchWorkspaceData,
+  markAssignmentCompleted,
+  toggleStudySessionCompleted,
+  type CreateAssignmentDbInput,
+  type CreateCourseInput,
+  type CreateStudySessionInput,
+} from "@/lib/supabaseData";
 import {
   SHORT_SESSION_ERROR,
   computeElapsedMs,
   getMinutesToLog,
 } from "@/lib/timer";
-import type { Assignment } from "@/lib/types";
+import type {
+  Assignment,
+  Course,
+  PaceProfile,
+  StudySession,
+} from "@/lib/types";
 
 const emptySubscribe = () => () => {};
 
 /**
- * Split-Screen Focus Workspace matching design/mockups/option-2.html.
- * Uses useSyncExternalStore for hydration-safe localStorage access.
+ * Split-Screen Focus Workspace backed by Supabase Auth & Postgres tables
+ * (courses, assignments, study_sessions) plus /api/holidays planning card.
  */
 export function StudyWorkspace() {
-  const hasLoaded = useSyncExternalStore(
+  const isHydrated = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false,
   );
-  const assignments = useSyncExternalStore(
-    subscribeStorage,
-    getAssignmentsSnapshot,
-    getServerAssignmentsSnapshot,
+  const supabase = isHydrated ? getSupabaseClient() : null;
+
+  const [authResolved, setAuthResolved] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [studySessions, setStudySessions] = useState<StudySession[]>([]);
+  const [paceProfile, setPaceProfile] = useState<PaceProfile>(
+    DEFAULT_PACE_PROFILE,
   );
-  const paceProfile = useSyncExternalStore(
-    subscribeStorage,
-    getPaceProfileSnapshot,
-    getServerPaceProfileSnapshot,
-  );
+  const [hasLoadedData, setHasLoadedData] = useState(false);
+  const [dataError, setDataError] = useState<string | null>(null);
 
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<
@@ -56,6 +76,100 @@ export function StudyWorkspace() {
   const [timerError, setTimerError] = useState<string | null>(null);
   const [timerNotice, setTimerNotice] = useState<string | null>(null);
   const [completionNotice, setCompletionNotice] = useState<string | null>(null);
+
+  const refreshData = useCallback(async () => {
+    if (!supabase) {
+      return;
+    }
+    try {
+      const snapshot = await fetchWorkspaceData(supabase);
+      setDataError(null);
+      setCourses(snapshot.courses);
+      setAssignments(snapshot.assignments);
+      setStudySessions(snapshot.studySessions);
+      setPaceProfile(snapshot.paceProfile);
+      setHasLoadedData(true);
+    } catch (err) {
+      setDataError(
+        err instanceof Error
+          ? err.message
+          : "Could not load your study data from Supabase.",
+      );
+      setHasLoadedData(true);
+    }
+  }, [supabase]);
+
+  useEffect(() => {
+    if (!supabase) {
+      return;
+    }
+
+    let isMounted = true;
+
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!isMounted) {
+        return;
+      }
+      setUser(data.session?.user ?? null);
+      setAuthResolved(true);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+      setAuthResolved(true);
+      if (!session?.user) {
+        setCourses([]);
+        setAssignments([]);
+        setStudySessions([]);
+        setPaceProfile(DEFAULT_PACE_PROFILE);
+        setHasLoadedData(false);
+        setSelectedAssignmentId(null);
+        setIsRunning(false);
+        setStartedAtMs(null);
+        setAccumulatedMs(0);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
+  }, [supabase]);
+
+  useEffect(() => {
+    if (!user || !supabase) {
+      return;
+    }
+    let isMounted = true;
+    void fetchWorkspaceData(supabase)
+      .then((snapshot) => {
+        if (!isMounted) {
+          return;
+        }
+        setDataError(null);
+        setCourses(snapshot.courses);
+        setAssignments(snapshot.assignments);
+        setStudySessions(snapshot.studySessions);
+        setPaceProfile(snapshot.paceProfile);
+        setHasLoadedData(true);
+      })
+      .catch((err: unknown) => {
+        if (!isMounted) {
+          return;
+        }
+        setDataError(
+          err instanceof Error
+            ? err.message
+            : "Could not load your study data from Supabase.",
+        );
+        setHasLoadedData(true);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [user, supabase]);
 
   useEffect(() => {
     if (!isRunning) {
@@ -76,6 +190,8 @@ export function StudyWorkspace() {
     return () => window.clearInterval(intervalId);
   }, [accumulatedMs, isRunning, startedAtMs, timerError]);
 
+  const authReady = isHydrated && (!supabase || authResolved);
+
   const selectedAssignment =
     assignments.find(
       (item) => item.id === selectedAssignmentId && item.status === "Active",
@@ -88,8 +204,28 @@ export function StudyWorkspace() {
     nowMs,
   );
 
-  function handleAddAssignment(newAssignment: Assignment) {
-    saveAssignments([newAssignment, ...assignments]);
+  async function handleSignOut() {
+    if (!supabase) {
+      return;
+    }
+    await supabase.auth.signOut();
+  }
+
+  async function handleAddCourse(input: CreateCourseInput): Promise<Course> {
+    if (!supabase || !user) {
+      throw new Error("You must be signed in to add a course.");
+    }
+    const created = await createCourse(supabase, user.id, input);
+    await refreshData();
+    return created;
+  }
+
+  async function handleAddAssignment(input: CreateAssignmentDbInput) {
+    if (!supabase || !user) {
+      throw new Error("You must be signed in to add an assignment.");
+    }
+    await createAssignment(supabase, user.id, input);
+    await refreshData();
   }
 
   function handleSelectAssignment(assignmentId: string) {
@@ -129,8 +265,8 @@ export function StudyWorkspace() {
     }
   }
 
-  function handleLogSession() {
-    if (!selectedAssignment) {
+  async function handleLogSession() {
+    if (!selectedAssignment || !supabase || !user) {
       return;
     }
     const now = Date.now();
@@ -147,36 +283,62 @@ export function StudyWorkspace() {
       return;
     }
 
-    const updatedAssignments = assignments.map((item) =>
-      item.id === selectedAssignment.id
-        ? { ...item, loggedMinutes: item.loggedMinutes + minutesToLog }
-        : item,
-    );
-    saveAssignments(updatedAssignments);
+    try {
+      await createStudySession(supabase, user.id, {
+        assignmentId: selectedAssignment.id,
+        plannedDate: getTodayLocalDateString(),
+        durationMinutes: minutesToLog,
+        completed: true,
+      });
+      await refreshData();
 
-    setIsRunning(false);
-    setStartedAtMs(null);
-    setAccumulatedMs(0);
-    setNowMs(now);
-    setTimerError(null);
-    setTimerNotice(
-      `Logged ${formatDuration(minutesToLog)} to "${selectedAssignment.title}".`,
-    );
+      setIsRunning(false);
+      setStartedAtMs(null);
+      setAccumulatedMs(0);
+      setNowMs(now);
+      setTimerError(null);
+      setTimerNotice(
+        `Logged ${formatDuration(minutesToLog)} to "${selectedAssignment.title}".`,
+      );
+    } catch (err) {
+      setTimerError(
+        err instanceof Error
+          ? err.message
+          : "Could not save study session to Supabase.",
+      );
+    }
   }
 
-  function handleCompleteAssignment(assignmentId: string) {
+  async function handlePlanSession(input: CreateStudySessionInput) {
+    if (!supabase || !user) {
+      return;
+    }
+    await createStudySession(supabase, user.id, input);
+    await refreshData();
+  }
+
+  async function handleToggleSessionCompleted(
+    sessionId: string,
+    completed: boolean,
+  ) {
+    if (!supabase || !user) {
+      return;
+    }
+    await toggleStudySessionCompleted(supabase, user.id, sessionId, completed);
+    await refreshData();
+  }
+
+  async function handleCompleteAssignment(assignmentId: string) {
+    if (!supabase || !user) {
+      return;
+    }
     const target = assignments.find((item) => item.id === assignmentId);
     if (!target || target.status === "Completed") {
       return;
     }
 
-    const outcome = updatePaceProfileOnComplete(target, paceProfile);
-    const updatedAssignments = assignments.map((item) =>
-      item.id === assignmentId ? outcome.completedAssignment : item,
-    );
-
-    saveAssignments(updatedAssignments);
-    savePaceProfile(outcome.updatedProfile);
+    await markAssignmentCompleted(supabase, user.id, assignmentId);
+    await refreshData();
 
     if (selectedAssignmentId === assignmentId) {
       setSelectedAssignmentId(null);
@@ -188,16 +350,9 @@ export function StudyWorkspace() {
       setTimerNotice(null);
     }
 
-    if (outcome.paceUpdated) {
-      const updatedStats = outcome.updatedProfile[target.type];
-      setCompletionNotice(
-        `Completed "${target.title}" — saved ${updatedStats.multiplier.toFixed(2)}× personal pace for ${target.type}s.`,
-      );
-    } else {
-      setCompletionNotice(
-        `Completed "${target.title}" with 0m logged — ${target.type} pace stays at baseline.`,
-      );
-    }
+    setCompletionNotice(
+      `Marked "${target.title}" complete in Supabase (${formatDuration(target.loggedMinutes)} logged).`,
+    );
   }
 
   return (
@@ -213,49 +368,98 @@ export function StudyWorkspace() {
               to your personal pace.
             </p>
           </div>
-          <span className="text-xs text-slate-400">
-            v1 &bull; Saved locally in this browser
-          </span>
+          <div className="flex items-center gap-3">
+            {user ? (
+              <>
+                <span className="text-xs text-slate-300">
+                  Signed in as{" "}
+                  <strong className="text-white">{user.email}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-100 transition-colors cursor-pointer"
+                >
+                  Sign Out
+                </button>
+              </>
+            ) : (
+              <span className="text-xs text-slate-400">
+                v2 &bull; Supabase Postgres + Auth
+              </span>
+            )}
+          </div>
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-[400px_1fr] gap-6 items-start">
-        <aside className="lg:sticky lg:top-6 flex flex-col gap-5">
-          <FocusTimerPane
-            assignment={selectedAssignment}
-            isRunning={isRunning}
-            elapsedMs={elapsedMs}
-            timerError={timerError}
-            timerNotice={timerNotice}
-            onTogglePause={handleTogglePause}
-            onLogSession={handleLogSession}
-            onCompleteAssignment={handleCompleteAssignment}
-          />
+      {!authReady ? (
+        <main className="max-w-4xl mx-auto p-6">
+          <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-500">
+            Checking your session...
+          </div>
+        </main>
+      ) : !user ? (
+        <main className="max-w-4xl mx-auto p-6 grid grid-cols-1 md:grid-cols-[1fr_320px] gap-6 items-start">
+          <AuthPanel supabase={supabase} />
+          <UpcomingHolidaysCard />
+        </main>
+      ) : (
+        <main className="max-w-6xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-[400px_1fr] gap-6 items-start">
+          <aside className="lg:sticky lg:top-6 flex flex-col gap-5">
+            <FocusTimerPane
+              assignment={selectedAssignment}
+              isRunning={isRunning}
+              elapsedMs={elapsedMs}
+              timerError={timerError}
+              timerNotice={timerNotice}
+              onTogglePause={handleTogglePause}
+              onLogSession={() => void handleLogSession()}
+              onCompleteAssignment={(id) => void handleCompleteAssignment(id)}
+            />
 
-          <AssignmentForm
-            paceProfile={paceProfile}
-            titleInputRef={titleInputRef}
-            onAddAssignment={handleAddAssignment}
-          />
-        </aside>
+            <AssignmentForm
+              courses={courses}
+              paceProfile={paceProfile}
+              titleInputRef={titleInputRef}
+              onAddCourse={handleAddCourse}
+              onAddAssignment={handleAddAssignment}
+            />
 
-        <AssignmentQueue
-          assignments={assignments}
-          paceProfile={paceProfile}
-          hasLoaded={hasLoaded}
-          selectedAssignmentId={selectedAssignmentId}
-          completionNotice={completionNotice}
-          onFocusForm={() => {
-            titleInputRef.current?.scrollIntoView({
-              behavior: "smooth",
-              block: "center",
-            });
-            titleInputRef.current?.focus();
-          }}
-          onSelectAssignment={handleSelectAssignment}
-          onCompleteAssignment={handleCompleteAssignment}
-        />
-      </main>
+            <UpcomingHolidaysCard />
+          </aside>
+
+          <div className="flex flex-col gap-4">
+            {dataError && (
+              <div
+                role="alert"
+                className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm font-medium text-red-700"
+              >
+                {dataError}
+              </div>
+            )}
+
+            <AssignmentQueue
+              assignments={assignments}
+              studySessions={studySessions}
+              paceProfile={paceProfile}
+              hasLoaded={hasLoadedData}
+              selectedAssignmentId={selectedAssignmentId}
+              completionNotice={completionNotice}
+              onFocusForm={() => {
+                titleInputRef.current?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "center",
+                });
+                titleInputRef.current?.focus();
+              }}
+              onSelectAssignment={handleSelectAssignment}
+              onCompleteAssignment={handleCompleteAssignment}
+              onPlanSession={handlePlanSession}
+              onToggleSessionCompleted={handleToggleSessionCompleted}
+            />
+          </div>
+        </main>
+      )}
     </div>
   );
 }

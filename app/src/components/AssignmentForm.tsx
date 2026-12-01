@@ -8,19 +8,25 @@ import {
   formatHours,
   validateAssignmentInput,
 } from "@/lib/estimator";
+import type {
+  CreateAssignmentDbInput,
+  CreateCourseInput,
+} from "@/lib/supabaseData";
 import {
   ASSIGNMENT_TYPES,
   DIFFICULTIES,
-  type Assignment,
   type AssignmentType,
+  type Course,
   type Difficulty,
   type PaceProfile,
 } from "@/lib/types";
 
 interface AssignmentFormProps {
+  courses: Course[];
   paceProfile: PaceProfile;
   titleInputRef?: RefObject<HTMLInputElement | null>;
-  onAddAssignment: (assignment: Assignment) => void;
+  onAddCourse: (input: CreateCourseInput) => Promise<Course>;
+  onAddAssignment: (input: CreateAssignmentDbInput) => Promise<void>;
 }
 
 const DIFFICULTY_LABELS: Record<Difficulty, string> = {
@@ -29,34 +35,80 @@ const DIFFICULTY_LABELS: Record<Difficulty, string> = {
   High: "High (+50% vs Medium)",
 };
 
-function createAssignmentId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `task-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
+const TERM_SEASONS = ["Fall", "Spring", "Summer"] as const;
 
 /**
- * Form for adding a new assignment and calculating its study-time estimate (S1 & S3).
+ * Form for selecting/creating a course and adding an assignment to Supabase.
  */
 export function AssignmentForm({
+  courses,
   paceProfile,
   titleInputRef,
+  onAddCourse,
   onAddAssignment,
 }: AssignmentFormProps) {
+  const [selectedCourseId, setSelectedCourseId] = useState("");
+  const [showNewCourse, setShowNewCourse] = useState(false);
+  const [courseCode, setCourseCode] = useState("");
+  const [courseName, setCourseName] = useState("");
+  const [termSeason, setTermSeason] = useState<string>("Fall");
+  const [termYear, setTermYear] = useState<number>(new Date().getFullYear());
+  const [savingCourse, setSavingCourse] = useState(false);
+
   const [title, setTitle] = useState("");
   const [type, setType] = useState<AssignmentType>("Problem Set");
   const [difficulty, setDifficulty] = useState<Difficulty>("Medium");
   const [dueDate, setDueDate] = useState("");
+  const [savingAssignment, setSavingAssignment] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastEstimateNotice, setLastEstimateNotice] = useState<string | null>(
     null,
   );
 
+  const effectiveCourseId =
+    courses.some((c) => c.id === selectedCourseId)
+      ? selectedCourseId
+      : (courses[0]?.id ?? "");
+
   const preview = calculateEstimate({ type, difficulty, paceProfile });
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleCreateCourse() {
+    if (!courseCode.trim() || !courseName.trim()) {
+      setError("Enter both a course code (e.g. BMIS 301) and course name.");
+      return;
+    }
+
+    setSavingCourse(true);
+    setError(null);
+    try {
+      const created = await onAddCourse({
+        code: courseCode,
+        name: courseName,
+        termSeason,
+        termYear,
+      });
+      setSelectedCourseId(created.id);
+      setCourseCode("");
+      setCourseName("");
+      setShowNewCourse(false);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not save the course.",
+      );
+    } finally {
+      setSavingCourse(false);
+    }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (!effectiveCourseId) {
+      setError("Add and select a course before adding an assignment.");
+      setLastEstimateNotice(null);
+      setShowNewCourse(true);
+      return;
+    }
 
     const validation = validateAssignmentInput({ title, dueDate });
     if (!validation.valid) {
@@ -68,26 +120,34 @@ export function AssignmentForm({
     const estimate = calculateEstimate({ type, difficulty, paceProfile });
     const trimmedTitle = title.trim();
 
-    const newAssignment: Assignment = {
-      id: createAssignmentId(),
-      title: trimmedTitle,
-      type,
-      difficulty,
-      dueDate,
-      estimatedMinutes: estimate.estimatedMinutes,
-      loggedMinutes: 0,
-      status: "Active",
-      isCalibrated: estimate.isCalibrated,
-    };
-
-    onAddAssignment(newAssignment);
+    setSavingAssignment(true);
     setError(null);
-    setLastEstimateNotice(
-      `Added "${trimmedTitle}" — estimated ${formatHours(estimate.estimatedMinutes)} (${formatDuration(estimate.estimatedMinutes)}).`,
-    );
-    setTitle("");
-    setDueDate("");
+
+    try {
+      await onAddAssignment({
+        courseId: effectiveCourseId,
+        title: trimmedTitle,
+        dueDate,
+        materialDensity: difficulty,
+        estimatedMinutes: estimate.estimatedMinutes,
+      });
+
+      setLastEstimateNotice(
+        `Added "${trimmedTitle}" — estimated ${formatHours(estimate.estimatedMinutes)} (${formatDuration(estimate.estimatedMinutes)}).`,
+      );
+      setTitle("");
+      setDueDate("");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not save the assignment.",
+      );
+      setLastEstimateNotice(null);
+    } finally {
+      setSavingAssignment(false);
+    }
   }
+
+  const isCourseFormVisible = showNewCourse || courses.length === 0;
 
   return (
     <section
@@ -99,6 +159,107 @@ export function AssignmentForm({
       </h2>
 
       <form onSubmit={handleSubmit} noValidate className="mt-3 flex flex-col gap-3">
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <label
+              htmlFor="assignment-course"
+              className="block text-xs font-semibold text-slate-600"
+            >
+              Course
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setShowNewCourse((prev) => !prev);
+                setError(null);
+              }}
+              className="text-[11px] font-semibold text-teal-700 hover:text-teal-800 cursor-pointer"
+            >
+              {isCourseFormVisible && courses.length > 0
+                ? "Cancel"
+                : "+ New Course"}
+            </button>
+          </div>
+
+          {courses.length > 0 && (
+            <select
+              id="assignment-course"
+              value={effectiveCourseId}
+              onChange={(e) => {
+                setSelectedCourseId(e.target.value);
+                if (error) setError(null);
+              }}
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+            >
+              {courses.map((course) => (
+                <option key={course.id} value={course.id}>
+                  {course.code} &mdash; {course.name} ({course.termSeason}{" "}
+                  {course.termYear})
+                </option>
+              ))}
+            </select>
+          )}
+
+          {isCourseFormVisible && (
+            <div className="mt-2 rounded-lg bg-slate-50 border border-slate-200 p-3 flex flex-col gap-2">
+              <p className="text-[11px] font-semibold text-slate-700">
+                Add a Course
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  aria-label="Course code"
+                  value={courseCode}
+                  onChange={(e) => setCourseCode(e.target.value)}
+                  placeholder="Code (e.g. BMIS 301)"
+                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+                <input
+                  type="text"
+                  aria-label="Course name"
+                  value={courseName}
+                  onChange={(e) => setCourseName(e.target.value)}
+                  placeholder="Course name"
+                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  aria-label="Term season"
+                  value={termSeason}
+                  onChange={(e) => setTermSeason(e.target.value)}
+                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                >
+                  {TERM_SEASONS.map((season) => (
+                    <option key={season} value={season}>
+                      {season}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  aria-label="Term year"
+                  min={2020}
+                  max={2100}
+                  value={termYear}
+                  onChange={(e) =>
+                    setTermYear(Number(e.target.value) || new Date().getFullYear())
+                  }
+                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={savingCourse}
+                onClick={() => void handleCreateCourse()}
+                className="rounded-md bg-slate-800 hover:bg-slate-900 disabled:opacity-60 text-white py-1.5 px-3 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                {savingCourse ? "Saving Course..." : "Save Course"}
+              </button>
+            </div>
+          )}
+        </div>
+
         <div>
           <label
             htmlFor="assignment-title"
@@ -147,7 +308,7 @@ export function AssignmentForm({
               htmlFor="assignment-difficulty"
               className="block text-xs font-semibold text-slate-600 mb-1"
             >
-              Difficulty
+              Material Density
             </label>
             <select
               id="assignment-difficulty"
@@ -183,7 +344,6 @@ export function AssignmentForm({
           />
         </div>
 
-        {/* Live estimate preview + calibration indicator (S1 AC 3 & S3 AC 2/3) */}
         <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2.5 text-xs text-slate-700">
           <div className="flex items-center justify-between gap-2">
             <span className="font-medium text-slate-600">Preview estimate:</span>
@@ -227,9 +387,10 @@ export function AssignmentForm({
 
         <button
           type="submit"
-          className="w-full rounded-lg bg-teal-700 hover:bg-teal-800 text-white py-2.5 px-4 text-sm font-semibold transition-colors cursor-pointer"
+          disabled={savingAssignment}
+          className="w-full rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white py-2.5 px-4 text-sm font-semibold transition-colors cursor-pointer"
         >
-          Estimate
+          {savingAssignment ? "Saving..." : "Estimate & Save"}
         </button>
       </form>
     </section>
