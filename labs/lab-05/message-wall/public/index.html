@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Digital Message Wall</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <h1>Digital Message Wall</h1>
+        <p class="subtitle">Post a note to the shared wall. Messages are saved in SQLite.</p>
+      </header>
+
+      <section class="composer" aria-label="New message form">
+        <form id="messageForm" class="message-form">
+          <label for="messageInput" class="sr-only">Write a message</label>
+          <input
+            id="messageInput"
+            name="content"
+            type="text"
+            placeholder="Write a message..."
+            maxlength="500"
+            required
+          />
+          <button type="submit" id="submitButton">Post</button>
+        </form>
+        <p id="statusMessage" class="status-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="wall" aria-label="Posted messages">
+        <h2>Messages</h2>
+        <ul id="messageList" class="message-list"></ul>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
