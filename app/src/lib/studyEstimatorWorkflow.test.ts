@@ -47,7 +47,7 @@ describe("Study-Time Estimator acceptance criteria", () => {
 
     expect(mediumEstimate.estimatedMinutes).toBe(180);
     expect(formatHours(mediumEstimate.estimatedMinutes)).toBe("3.0 hrs");
-    expect(highEstimate.estimatedMinutes).toBe(999);
+    expect(highEstimate.estimatedMinutes).toBe(270);
     expect(formatHours(highEstimate.estimatedMinutes)).toBe("4.5 hrs");
   });
 
