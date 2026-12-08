@@ -361,7 +361,7 @@ export function StudyWorkspace() {
         <div className="max-w-6xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold tracking-tight">
-              Study-Time Estimator
+              Study-Time Estimator (Preview Test)
             </h1>
             <p className="text-sm text-slate-300">
               Estimate realistic study hours, time your sessions, and calibrate
