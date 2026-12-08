@@ -1,16 +1,16 @@
 # Lab 7: Team & Pull Request Links
 
 ## Partner Name
-`<PASTE_PARTNER_NAME_HERE>`
+Solo (completed across separate branches in `Lab7Practice`)
 
 ## Practice Repo URL
-`<PASTE_GITHUB_PRACTICE_REPO_URL_HERE>`
+https://github.com/EdrenZaga/Lab7Practice
 
 ## My PR Link (Part A)
-`<PASTE_MY_PART_A_PR_GITHUB_URL_HERE>`
+https://github.com/EdrenZaga/Lab7Practice/pull/1
 
 ## Partner's PR Link (Part A)
-`<PASTE_PARTNERS_PART_A_PR_GITHUB_URL_HERE>`
+https://github.com/EdrenZaga/Lab7Practice/pull/2
 
 ## Merge Conflict PR Link (Part B)
-`<PASTE_MERGE_CONFLICT_PART_B_PR_GITHUB_URL_HERE>`
+https://github.com/EdrenZaga/Lab7Practice/pull/3
