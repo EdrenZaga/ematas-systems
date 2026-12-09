@@ -1,6 +1,12 @@
 "use client";
 
 import { useState, type FormEvent, type RefObject } from "react";
+import {
+  AI_CLASSIFIER_ERRORS,
+  aiClassifyRequestSchema,
+  aiClassifyResponseSchema,
+  type AiDifficultyResult,
+} from "@/lib/aiDifficulty";
 import { BASELINE_MINUTES, DIFFICULTY_MULTIPLIERS } from "@/lib/constants";
 import {
   calculateEstimate,
@@ -56,9 +62,13 @@ export function AssignmentForm({
   const [savingCourse, setSavingCourse] = useState(false);
 
   const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
   const [type, setType] = useState<AssignmentType>("Problem Set");
   const [difficulty, setDifficulty] = useState<Difficulty>("Medium");
   const [dueDate, setDueDate] = useState("");
+  const [classifying, setClassifying] = useState(false);
+  const [aiResult, setAiResult] = useState<AiDifficultyResult | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
   const [savingAssignment, setSavingAssignment] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastEstimateNotice, setLastEstimateNotice] = useState<string | null>(
@@ -100,6 +110,66 @@ export function AssignmentForm({
     }
   }
 
+  async function handleClassifyWithAi() {
+    const validatedInput = aiClassifyRequestSchema.safeParse({ description });
+    if (!validatedInput.success) {
+      setAiError(
+        validatedInput.error.issues[0]?.message ??
+          AI_CLASSIFIER_ERRORS.INVALID_REQUEST_BODY,
+      );
+      setAiResult(null);
+      return;
+    }
+
+    setClassifying(true);
+    setAiError(null);
+
+    try {
+      const response = await fetch("/api/ai-classify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(validatedInput.data),
+      });
+
+      let payload: unknown = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+
+      if (!response.ok) {
+        const message =
+          payload &&
+          typeof payload === "object" &&
+          "error" in payload &&
+          typeof payload.error === "string"
+            ? payload.error
+            : AI_CLASSIFIER_ERRORS.API_FAILURE;
+        setAiError(message);
+        setAiResult(null);
+        return;
+      }
+
+      const parsedResult = aiClassifyResponseSchema.safeParse(payload);
+      if (!parsedResult.success) {
+        setAiError(AI_CLASSIFIER_ERRORS.INVALID_SCHEMA);
+        setAiResult(null);
+        return;
+      }
+
+      setAiResult(parsedResult.data);
+      if (parsedResult.data.difficulty !== "Off-Topic") {
+        setDifficulty(parsedResult.data.difficulty);
+      }
+    } catch {
+      setAiError(AI_CLASSIFIER_ERRORS.API_FAILURE);
+      setAiResult(null);
+    } finally {
+      setClassifying(false);
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -136,6 +206,9 @@ export function AssignmentForm({
         `Added "${trimmedTitle}" — estimated ${formatHours(estimate.estimatedMinutes)} (${formatDuration(estimate.estimatedMinutes)}).`,
       );
       setTitle("");
+      setDescription("");
+      setAiResult(null);
+      setAiError(null);
       setDueDate("");
     } catch (err) {
       setError(
@@ -279,6 +352,64 @@ export function AssignmentForm({
             placeholder="e.g., BMIS 301 ERD Lab"
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
           />
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <label
+              htmlFor="assignment-description"
+              className="block text-xs font-semibold text-slate-600"
+            >
+              Description (optional for AI classification)
+            </label>
+            <button
+              type="button"
+              disabled={classifying}
+              onClick={() => void handleClassifyWithAi()}
+              className="rounded-md border border-teal-700 bg-teal-50 hover:bg-teal-100 disabled:opacity-60 px-2.5 py-1 text-[11px] font-semibold text-teal-800 transition-colors cursor-pointer"
+            >
+              {classifying ? "Classifying..." : "Classify with AI"}
+            </button>
+          </div>
+          <textarea
+            id="assignment-description"
+            rows={2}
+            value={description}
+            onChange={(e) => {
+              setDescription(e.target.value);
+              if (aiError) setAiError(null);
+            }}
+            placeholder="Paste syllabus details, prompt instructions, or workload notes..."
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
+          />
+          {aiError && (
+            <div
+              role="alert"
+              className="mt-1.5 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs font-medium text-red-700"
+            >
+              {aiError}
+            </div>
+          )}
+          {aiResult && !aiError && (
+            <div
+              role="status"
+              className={
+                aiResult.difficulty === "Off-Topic"
+                  ? "mt-1.5 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900"
+                  : "mt-1.5 rounded-lg bg-teal-50 border border-teal-200 px-3 py-2 text-xs text-teal-900"
+              }
+            >
+              <span className="font-semibold">
+                {aiResult.difficulty === "Off-Topic"
+                  ? "Off-Topic:"
+                  : `AI suggested ${aiResult.difficulty}:`}
+              </span>{" "}
+              {aiResult.reason}
+              {aiResult.difficulty === "Off-Topic"
+                ? " Select Material Density manually below."
+                : ""}
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
