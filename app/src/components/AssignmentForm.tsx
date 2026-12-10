@@ -1,12 +1,19 @@
 "use client";
 
-import { useState, type FormEvent, type RefObject } from "react";
+import { useRef, useState, type DragEvent, type FormEvent, type RefObject } from "react";
 import {
   AI_CLASSIFIER_ERRORS,
   aiClassifyRequestSchema,
   aiClassifyResponseSchema,
   type AiDifficultyResult,
 } from "@/lib/aiDifficulty";
+import {
+  AI_FILE_ESTIMATE_ERRORS,
+  FILE_UPLOAD_ACCEPT,
+  aiFileEstimateResponseSchema,
+  validateUploadFileMeta,
+  type AiFileEstimateResult,
+} from "@/lib/aiFileEstimate";
 import { BASELINE_MINUTES, DIFFICULTY_MULTIPLIERS } from "@/lib/constants";
 import {
   calculateEstimate,
@@ -61,6 +68,7 @@ export function AssignmentForm({
   const [termYear, setTermYear] = useState<number>(new Date().getFullYear());
   const [savingCourse, setSavingCourse] = useState(false);
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [type, setType] = useState<AssignmentType>("Problem Set");
@@ -69,6 +77,16 @@ export function AssignmentForm({
   const [classifying, setClassifying] = useState(false);
   const [aiResult, setAiResult] = useState<AiDifficultyResult | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [estimatingFile, setEstimatingFile] = useState(false);
+  const [fileEstimateResult, setFileEstimateResult] =
+    useState<AiFileEstimateResult | null>(null);
+  const [fileEstimateError, setFileEstimateError] = useState<string | null>(
+    null,
+  );
+  const [useAiFileMinutes, setUseAiFileMinutes] = useState(false);
+  const [aiMinutesInput, setAiMinutesInput] = useState("");
   const [savingAssignment, setSavingAssignment] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastEstimateNotice, setLastEstimateNotice] = useState<string | null>(
@@ -81,6 +99,15 @@ export function AssignmentForm({
       : (courses[0]?.id ?? "");
 
   const preview = calculateEstimate({ type, difficulty, paceProfile });
+  const parsedAiMinutes = Math.round(Number(aiMinutesInput));
+  const hasValidAiMinutes =
+    Number.isFinite(parsedAiMinutes) &&
+    parsedAiMinutes >= 10 &&
+    parsedAiMinutes <= 2400;
+  const effectiveEstimatedMinutes =
+    useAiFileMinutes && hasValidAiMinutes
+      ? parsedAiMinutes
+      : preview.estimatedMinutes;
 
   async function handleCreateCourse() {
     if (!courseCode.trim() || !courseName.trim()) {
@@ -170,6 +197,100 @@ export function AssignmentForm({
     }
   }
 
+  async function handleEstimateFromFile(file: File) {
+    const metaCheck = validateUploadFileMeta({
+      fileName: file.name,
+      mimeType: file.type,
+      sizeBytes: file.size,
+    });
+
+    if (!metaCheck.ok) {
+      setFileEstimateError(metaCheck.error);
+      setFileEstimateResult(null);
+      return;
+    }
+
+    setSelectedFile(file);
+    setEstimatingFile(true);
+    setFileEstimateError(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      if (description.trim()) {
+        formData.append("notes", description.trim());
+      }
+
+      const response = await fetch("/api/ai-estimate-file", {
+        method: "POST",
+        body: formData,
+      });
+
+      let payload: unknown = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+
+      if (!response.ok) {
+        const message =
+          payload &&
+          typeof payload === "object" &&
+          "error" in payload &&
+          typeof payload.error === "string"
+            ? payload.error
+            : AI_FILE_ESTIMATE_ERRORS.API_FAILURE;
+        setFileEstimateError(message);
+        setFileEstimateResult(null);
+        return;
+      }
+
+      const parsedResult = aiFileEstimateResponseSchema.safeParse(payload);
+      if (!parsedResult.success) {
+        setFileEstimateError(AI_FILE_ESTIMATE_ERRORS.INVALID_SCHEMA);
+        setFileEstimateResult(null);
+        return;
+      }
+
+      setFileEstimateResult(parsedResult.data);
+      if (!parsedResult.data.isOffTopic) {
+        if (!title.trim()) {
+          setTitle(parsedResult.data.title);
+        }
+        setType(parsedResult.data.type);
+        setDifficulty(parsedResult.data.difficulty);
+        setAiMinutesInput(String(parsedResult.data.estimatedMinutes));
+        setUseAiFileMinutes(true);
+      }
+    } catch {
+      setFileEstimateError(AI_FILE_ESTIMATE_ERRORS.API_FAILURE);
+      setFileEstimateResult(null);
+    } finally {
+      setEstimatingFile(false);
+    }
+  }
+
+  function handleClearUploadedFile() {
+    setSelectedFile(null);
+    setFileEstimateResult(null);
+    setFileEstimateError(null);
+    setUseAiFileMinutes(false);
+    setAiMinutesInput("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
+
+  function handleFileDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setIsDraggingFile(false);
+    const dropped = event.dataTransfer.files?.[0];
+    if (dropped) {
+      void handleEstimateFromFile(dropped);
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -187,7 +308,6 @@ export function AssignmentForm({
       return;
     }
 
-    const estimate = calculateEstimate({ type, difficulty, paceProfile });
     const trimmedTitle = title.trim();
 
     setSavingAssignment(true);
@@ -199,16 +319,17 @@ export function AssignmentForm({
         title: trimmedTitle,
         dueDate,
         materialDensity: difficulty,
-        estimatedMinutes: estimate.estimatedMinutes,
+        estimatedMinutes: effectiveEstimatedMinutes,
       });
 
       setLastEstimateNotice(
-        `Added "${trimmedTitle}" — estimated ${formatHours(estimate.estimatedMinutes)} (${formatDuration(estimate.estimatedMinutes)}).`,
+        `Added "${trimmedTitle}" — estimated ${formatHours(effectiveEstimatedMinutes)} (${formatDuration(effectiveEstimatedMinutes)}).`,
       );
       setTitle("");
       setDescription("");
       setAiResult(null);
       setAiError(null);
+      handleClearUploadedFile();
       setDueDate("");
     } catch (err) {
       setError(
@@ -357,6 +478,117 @@ export function AssignmentForm({
         <div>
           <div className="flex items-center justify-between mb-1">
             <label
+              htmlFor="assignment-file-upload"
+              className="block text-xs font-semibold text-slate-600"
+            >
+              Upload Assignment File (AI Time Estimate)
+            </label>
+            {selectedFile && (
+              <button
+                type="button"
+                onClick={handleClearUploadedFile}
+                className="text-[11px] font-semibold text-slate-500 hover:text-slate-700 cursor-pointer"
+              >
+                Clear file
+              </button>
+            )}
+          </div>
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDraggingFile(true);
+            }}
+            onDragLeave={() => setIsDraggingFile(false)}
+            onDrop={handleFileDrop}
+            className={
+              isDraggingFile
+                ? "rounded-lg border-2 border-dashed border-teal-600 bg-teal-50/70 px-3 py-3 text-center transition-colors"
+                : "rounded-lg border border-dashed border-slate-300 bg-slate-50/70 px-3 py-3 text-center transition-colors"
+            }
+          >
+            <input
+              ref={fileInputRef}
+              id="assignment-file-upload"
+              type="file"
+              accept={FILE_UPLOAD_ACCEPT}
+              disabled={estimatingFile}
+              onChange={(e) => {
+                const chosen = e.target.files?.[0];
+                if (chosen) {
+                  void handleEstimateFromFile(chosen);
+                }
+              }}
+              className="sr-only"
+            />
+            <div className="flex flex-col items-center gap-1.5">
+              <p className="text-xs text-slate-600">
+                {estimatingFile
+                  ? `Analyzing "${selectedFile?.name ?? "file"}"...`
+                  : selectedFile
+                    ? `Selected: ${selectedFile.name}`
+                    : "Drop a syllabus, rubric, or screenshot here"}
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={estimatingFile}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="rounded-md border border-teal-700 bg-white hover:bg-teal-50 disabled:opacity-60 px-2.5 py-1 text-[11px] font-semibold text-teal-800 transition-colors cursor-pointer"
+                >
+                  {estimatingFile
+                    ? "Judging time..."
+                    : selectedFile
+                      ? "Choose another file"
+                      : "Upload File"}
+                </button>
+                {selectedFile && !estimatingFile && (
+                  <button
+                    type="button"
+                    onClick={() => void handleEstimateFromFile(selectedFile)}
+                    className="rounded-md border border-slate-300 bg-white hover:bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors cursor-pointer"
+                  >
+                    Re-analyze
+                  </button>
+                )}
+              </div>
+              <p className="text-[10px] text-slate-400">
+                PDF, PNG/JPG/WebP, or .txt/.md/.csv (max 4 MB)
+              </p>
+            </div>
+          </div>
+          {fileEstimateError && (
+            <div
+              role="alert"
+              className="mt-1.5 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs font-medium text-red-700"
+            >
+              {fileEstimateError}
+            </div>
+          )}
+          {fileEstimateResult && !fileEstimateError && (
+            <div
+              role="status"
+              className={
+                fileEstimateResult.isOffTopic
+                  ? "mt-1.5 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900"
+                  : "mt-1.5 rounded-lg bg-teal-50 border border-teal-200 px-3 py-2 text-xs text-teal-900"
+              }
+            >
+              <span className="font-semibold">
+                {fileEstimateResult.isOffTopic
+                  ? "Off-Topic Upload:"
+                  : `AI File Estimate (${formatHours(fileEstimateResult.estimatedMinutes)} · ${fileEstimateResult.type} · ${fileEstimateResult.difficulty}):`}
+              </span>{" "}
+              {fileEstimateResult.reason}
+              {fileEstimateResult.isOffTopic
+                ? " Enter assignment details manually below."
+                : ""}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <label
               htmlFor="assignment-description"
               className="block text-xs font-semibold text-slate-600"
             >
@@ -479,22 +711,54 @@ export function AssignmentForm({
           <div className="flex items-center justify-between gap-2">
             <span className="font-medium text-slate-600">Preview estimate:</span>
             <span className="font-bold text-sm text-slate-900">
-              {formatHours(preview.estimatedMinutes)} (
-              {formatDuration(preview.estimatedMinutes)})
+              {formatHours(effectiveEstimatedMinutes)} (
+              {formatDuration(effectiveEstimatedMinutes)})
             </span>
           </div>
-          <p className="mt-1 text-[11px] text-slate-500">
-            How it&apos;s calculated: {formatHours(BASELINE_MINUTES[type])} (
-            {type} baseline) &times;{" "}
-            {DIFFICULTY_MULTIPLIERS[difficulty].toFixed(2)} ({difficulty})
-            {preview.isCalibrated
-              ? ` × ${preview.appliedMultiplier.toFixed(2)} (your pace)`
-              : ""}
-          </p>
-          {preview.isCalibrated && (
-            <div className="mt-1.5 inline-block rounded-full bg-teal-50 text-teal-800 border border-teal-200 px-2 py-0.5 text-[11px] font-semibold">
-              Adjusted based on your past pace ({preview.appliedMultiplier.toFixed(2)}&times;)
+          {fileEstimateResult && !fileEstimateResult.isOffTopic && (
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+              {useAiFileMinutes ? (
+                <label className="flex items-center gap-1.5 text-[11px] text-teal-900 font-medium">
+                  AI judged minutes:
+                  <input
+                    type="number"
+                    min={10}
+                    max={2400}
+                    value={aiMinutesInput}
+                    onChange={(e) => setAiMinutesInput(e.target.value)}
+                    className="w-20 rounded border border-teal-300 bg-white px-2 py-0.5 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-1 focus:ring-teal-600"
+                  />
+                </label>
+              ) : (
+                <span className="text-[11px] text-slate-500">
+                  Using app formula instead of AI file estimate.
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setUseAiFileMinutes((prev) => !prev)}
+                className="text-[11px] font-semibold text-teal-700 hover:text-teal-800 cursor-pointer"
+              >
+                {useAiFileMinutes ? "Switch to app formula" : "Use AI file time"}
+              </button>
             </div>
+          )}
+          {!useAiFileMinutes && (
+            <>
+              <p className="mt-1 text-[11px] text-slate-500">
+                How it&apos;s calculated: {formatHours(BASELINE_MINUTES[type])} (
+                {type} baseline) &times;{" "}
+                {DIFFICULTY_MULTIPLIERS[difficulty].toFixed(2)} ({difficulty})
+                {preview.isCalibrated
+                  ? ` × ${preview.appliedMultiplier.toFixed(2)} (your pace)`
+                  : ""}
+              </p>
+              {preview.isCalibrated && (
+                <div className="mt-1.5 inline-block rounded-full bg-teal-50 text-teal-800 border border-teal-200 px-2 py-0.5 text-[11px] font-semibold">
+                  Adjusted based on your past pace ({preview.appliedMultiplier.toFixed(2)}&times;)
+                </div>
+              )}
+            </>
           )}
         </div>
 
