@@ -2,11 +2,11 @@
 
 ## Context
 
-*Updated for Sprint 1 after completing v1 of Study-Time Estimator.*
+*Updated for Sprint 2 after adding Supabase Auth/RLS, Gemini AI estimation features, granular pace multipliers, Estimated vs. Actual tracking, and manual time logging.*
 
 - **My user:** Gonzaga University undergraduate students balancing multiple demanding courses.
 - **Their problem:** Students often guess how long assignments will take or abandon complicated time-tracking tools, leading to inaccurate workload estimates and last-minute cramming.
-- **The system:** Study-Time Estimator—a zero-login web app that estimates study hours by assignment type and difficulty, tracks actual sessions with a built-in timer, and calibrates future estimates to the student's personal pace.
+- **The system:** Study-Time Estimator—a Supabase-authenticated web app (with Row-Level Security) that estimates study hours by assignment type and difficulty, uses Gemini AI to classify assignment difficulty and estimate time from uploaded files, tracks live timer and manual study sessions, calibrates personal pace multipliers by course and type, and reports Estimated vs. Actual accuracy.
 - **Working alone or in a pair:** Working alone.
 
 ## Where the work lives
@@ -15,7 +15,7 @@
 |---|---|
 | Live app | [https://ematas-systems.vercel.app/](https://ematas-systems.vercel.app/) |
 | Requirements | [discovery/requirements.md](discovery/requirements.md) |
-| v1 spec | [specs/v1-spec.md](specs/v1-spec.md) |
+| v2 spec | [specs/v2-spec.md](specs/v2-spec.md) |
 | Architecture diagram | [architecture/diagram.md](architecture/diagram.md) |
 | Data model | [architecture/erd.md](architecture/erd.md) |
 | AI feature eval | [specs/ai-eval-results.md](specs/ai-eval-results.md) |

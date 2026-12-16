@@ -63,3 +63,11 @@ export interface PaceStats {
 }
 
 export type PaceProfile = Record<AssignmentType, PaceStats>;
+
+/** Course/type/global granularity derived from completed Supabase assignments. */
+export interface DetailedPaceProfile {
+  byType: PaceProfile;
+  byCourse: Record<string, PaceStats>;
+  byCourseAndType: Record<string, PaceStats>;
+  global: PaceStats;
+}

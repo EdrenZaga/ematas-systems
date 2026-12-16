@@ -2,6 +2,11 @@
 
 import { useRef, useState, type DragEvent, type FormEvent, type RefObject } from "react";
 import {
+  AI_BULK_SYLLABUS_ERRORS,
+  aiBulkSyllabusResponseSchema,
+  type BulkSyllabusItem,
+} from "@/lib/aiBulkSyllabus";
+import {
   AI_CLASSIFIER_ERRORS,
   aiClassifyRequestSchema,
   aiClassifyResponseSchema,
@@ -16,7 +21,7 @@ import {
 } from "@/lib/aiFileEstimate";
 import { BASELINE_MINUTES, DIFFICULTY_MULTIPLIERS } from "@/lib/constants";
 import {
-  calculateEstimate,
+  calculateDetailedEstimate,
   formatDuration,
   formatHours,
   validateAssignmentInput,
@@ -30,6 +35,7 @@ import {
   DIFFICULTIES,
   type AssignmentType,
   type Course,
+  type DetailedPaceProfile,
   type Difficulty,
   type PaceProfile,
 } from "@/lib/types";
@@ -37,9 +43,15 @@ import {
 interface AssignmentFormProps {
   courses: Course[];
   paceProfile: PaceProfile;
+  detailedPace?: DetailedPaceProfile;
   titleInputRef?: RefObject<HTMLInputElement | null>;
   onAddCourse: (input: CreateCourseInput) => Promise<Course>;
   onAddAssignment: (input: CreateAssignmentDbInput) => Promise<void>;
+  onBulkAddAssignments?: (inputs: CreateAssignmentDbInput[]) => Promise<void>;
+}
+
+interface DraftBulkItem extends BulkSyllabusItem {
+  selected: boolean;
 }
 
 const DIFFICULTY_LABELS: Record<Difficulty, string> = {
@@ -56,9 +68,11 @@ const TERM_SEASONS = ["Fall", "Spring", "Summer"] as const;
 export function AssignmentForm({
   courses,
   paceProfile,
+  detailedPace,
   titleInputRef,
   onAddCourse,
   onAddAssignment,
+  onBulkAddAssignments,
 }: AssignmentFormProps) {
   const [selectedCourseId, setSelectedCourseId] = useState("");
   const [showNewCourse, setShowNewCourse] = useState(false);
@@ -87,18 +101,28 @@ export function AssignmentForm({
   );
   const [useAiFileMinutes, setUseAiFileMinutes] = useState(false);
   const [aiMinutesInput, setAiMinutesInput] = useState("");
+  const [uploadMode, setUploadMode] = useState<"single" | "bulk">("single");
+  const [bulkSummary, setBulkSummary] = useState<string | null>(null);
+  const [bulkItems, setBulkItems] = useState<DraftBulkItem[]>([]);
+  const [importingBulk, setImportingBulk] = useState(false);
   const [savingAssignment, setSavingAssignment] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastEstimateNotice, setLastEstimateNotice] = useState<string | null>(
     null,
   );
 
-  const effectiveCourseId =
-    courses.some((c) => c.id === selectedCourseId)
-      ? selectedCourseId
-      : (courses[0]?.id ?? "");
+  const effectiveCourse =
+    courses.find((c) => c.id === selectedCourseId) ?? courses[0] ?? null;
+  const effectiveCourseId = effectiveCourse?.id ?? "";
 
-  const preview = calculateEstimate({ type, difficulty, paceProfile });
+  const preview = calculateDetailedEstimate({
+    type,
+    difficulty,
+    paceProfile,
+    courseId: effectiveCourseId || undefined,
+    courseCode: effectiveCourse?.code,
+    detailedPace,
+  });
   const parsedAiMinutes = Math.round(Number(aiMinutesInput));
   const hasValidAiMinutes =
     Number.isFinite(parsedAiMinutes) &&
@@ -217,6 +241,59 @@ export function AssignmentForm({
     try {
       const formData = new FormData();
       formData.append("file", file);
+
+      if (uploadMode === "bulk") {
+        if (effectiveCourse?.code) {
+          formData.append("courseCode", effectiveCourse.code);
+        }
+        formData.append(
+          "defaultYear",
+          String(effectiveCourse?.termYear ?? new Date().getFullYear()),
+        );
+
+        const response = await fetch("/api/ai-import-syllabus", {
+          method: "POST",
+          body: formData,
+        });
+
+        const payload: unknown = await response.json().catch(() => null);
+        if (!response.ok) {
+          const message =
+            payload &&
+            typeof payload === "object" &&
+            "error" in payload &&
+            typeof payload.error === "string"
+              ? payload.error
+              : AI_BULK_SYLLABUS_ERRORS.API_FAILURE;
+          setFileEstimateError(message);
+          setBulkItems([]);
+          setBulkSummary(null);
+          return;
+        }
+
+        const parsedBulk = aiBulkSyllabusResponseSchema.safeParse(payload);
+        if (!parsedBulk.success) {
+          setFileEstimateError(AI_BULK_SYLLABUS_ERRORS.INVALID_SCHEMA);
+          setBulkItems([]);
+          setBulkSummary(null);
+          return;
+        }
+
+        if (parsedBulk.data.isOffTopic || parsedBulk.data.items.length === 0) {
+          setBulkItems([]);
+          setBulkSummary(parsedBulk.data.summary);
+          setFileEstimateResult(null);
+          return;
+        }
+
+        setBulkSummary(parsedBulk.data.summary);
+        setBulkItems(
+          parsedBulk.data.items.map((item) => ({ ...item, selected: true })),
+        );
+        setFileEstimateResult(null);
+        return;
+      }
+
       if (description.trim()) {
         formData.append("notes", description.trim());
       }
@@ -254,6 +331,8 @@ export function AssignmentForm({
       }
 
       setFileEstimateResult(parsedResult.data);
+      setBulkItems([]);
+      setBulkSummary(null);
       if (!parsedResult.data.isOffTopic) {
         if (!title.trim()) {
           setTitle(parsedResult.data.title);
@@ -264,8 +343,13 @@ export function AssignmentForm({
         setUseAiFileMinutes(true);
       }
     } catch {
-      setFileEstimateError(AI_FILE_ESTIMATE_ERRORS.API_FAILURE);
+      setFileEstimateError(
+        uploadMode === "bulk"
+          ? AI_BULK_SYLLABUS_ERRORS.API_FAILURE
+          : AI_FILE_ESTIMATE_ERRORS.API_FAILURE,
+      );
       setFileEstimateResult(null);
+      setBulkItems([]);
     } finally {
       setEstimatingFile(false);
     }
@@ -277,8 +361,56 @@ export function AssignmentForm({
     setFileEstimateError(null);
     setUseAiFileMinutes(false);
     setAiMinutesInput("");
+    setBulkItems([]);
+    setBulkSummary(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
+    }
+  }
+
+  async function handleConfirmBulkImport() {
+    if (!effectiveCourseId) {
+      setError("Add and select a course before importing syllabus items.");
+      setShowNewCourse(true);
+      return;
+    }
+
+    const chosen = bulkItems.filter((item) => item.selected && item.title.trim());
+    if (chosen.length === 0) {
+      setFileEstimateError("Select at least one assignment to import.");
+      return;
+    }
+
+    setImportingBulk(true);
+    setFileEstimateError(null);
+    setError(null);
+    try {
+      const inputs: CreateAssignmentDbInput[] = chosen.map((item) => ({
+        courseId: effectiveCourseId,
+        title: item.title.trim(),
+        dueDate: item.dueDate,
+        materialDensity: item.difficulty,
+        estimatedMinutes: Math.max(10, Math.round(item.estimatedMinutes)),
+      }));
+
+      if (onBulkAddAssignments) {
+        await onBulkAddAssignments(inputs);
+      } else {
+        for (const item of inputs) {
+          await onAddAssignment(item);
+        }
+      }
+
+      setLastEstimateNotice(
+        `Imported ${inputs.length} ${inputs.length === 1 ? "assignment" : "assignments"} from "${selectedFile?.name ?? "syllabus"}".`,
+      );
+      handleClearUploadedFile();
+    } catch (err) {
+      setFileEstimateError(
+        err instanceof Error ? err.message : "Could not import syllabus items.",
+      );
+    } finally {
+      setImportingBulk(false);
     }
   }
 
@@ -476,22 +608,60 @@ export function AssignmentForm({
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
             <label
               htmlFor="assignment-file-upload"
               className="block text-xs font-semibold text-slate-600"
             >
-              Upload Assignment File (AI Time Estimate)
+              {uploadMode === "bulk"
+                ? "Bulk Syllabus Import (AI)"
+                : "Upload Assignment File (AI Time Estimate)"}
             </label>
-            {selectedFile && (
-              <button
-                type="button"
-                onClick={handleClearUploadedFile}
-                className="text-[11px] font-semibold text-slate-500 hover:text-slate-700 cursor-pointer"
+            <div className="flex items-center gap-1.5">
+              <div
+                role="group"
+                aria-label="Upload mode"
+                className="inline-flex rounded-md border border-slate-300 bg-slate-100 p-0.5 text-[10px] font-semibold"
               >
-                Clear file
-              </button>
-            )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUploadMode("single");
+                    handleClearUploadedFile();
+                  }}
+                  className={`rounded px-2 py-0.5 cursor-pointer ${
+                    uploadMode === "single"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-600 hover:text-slate-800"
+                  }`}
+                >
+                  Single File
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUploadMode("bulk");
+                    handleClearUploadedFile();
+                  }}
+                  className={`rounded px-2 py-0.5 cursor-pointer ${
+                    uploadMode === "bulk"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-600 hover:text-slate-800"
+                  }`}
+                >
+                  Bulk Syllabus
+                </button>
+              </div>
+              {selectedFile && (
+                <button
+                  type="button"
+                  onClick={handleClearUploadedFile}
+                  className="text-[11px] font-semibold text-slate-500 hover:text-slate-700 cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
           </div>
           <div
             onDragOver={(e) => {
@@ -526,7 +696,9 @@ export function AssignmentForm({
                   ? `Analyzing "${selectedFile?.name ?? "file"}"...`
                   : selectedFile
                     ? `Selected: ${selectedFile.name}`
-                    : "Drop a syllabus, rubric, or screenshot here"}
+                    : uploadMode === "bulk"
+                      ? "Drop a course syllabus PDF or text file to extract all deadlines"
+                      : "Drop a syllabus, rubric, or screenshot here"}
               </p>
               <div className="flex items-center gap-2">
                 <button
@@ -536,10 +708,14 @@ export function AssignmentForm({
                   className="rounded-md border border-teal-700 bg-white hover:bg-teal-50 disabled:opacity-60 px-2.5 py-1 text-[11px] font-semibold text-teal-800 transition-colors cursor-pointer"
                 >
                   {estimatingFile
-                    ? "Judging time..."
+                    ? uploadMode === "bulk"
+                      ? "Extracting syllabus..."
+                      : "Judging time..."
                     : selectedFile
                       ? "Choose another file"
-                      : "Upload File"}
+                      : uploadMode === "bulk"
+                        ? "Upload Syllabus"
+                        : "Upload File"}
                 </button>
                 {selectedFile && !estimatingFile && (
                   <button
@@ -582,6 +758,140 @@ export function AssignmentForm({
               {fileEstimateResult.isOffTopic
                 ? " Enter assignment details manually below."
                 : ""}
+            </div>
+          )}
+          {uploadMode === "bulk" && bulkSummary && bulkItems.length === 0 && !fileEstimateError && (
+            <div
+              role="status"
+              className="mt-1.5 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900"
+            >
+              {bulkSummary}
+            </div>
+          )}
+          {uploadMode === "bulk" && bulkItems.length > 0 && (
+            <div className="mt-2 rounded-lg border border-teal-300 bg-teal-50/50 p-3 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-teal-900">
+                  Extracted {bulkItems.length} items
+                </span>
+                <span className="text-[11px] text-slate-600">
+                  {bulkItems.filter((i) => i.selected).length} selected
+                </span>
+              </div>
+              {bulkSummary && (
+                <p className="text-[11px] text-slate-600">{bulkSummary}</p>
+              )}
+              <ul className="max-h-56 overflow-y-auto flex flex-col gap-1.5 pr-0.5">
+                {bulkItems.map((item, idx) => (
+                  <li
+                    key={`${idx}-${item.title}`}
+                    className="rounded-md border border-slate-200 bg-white p-2 flex flex-col gap-1.5 text-[11px]"
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={item.selected}
+                        onChange={(e) =>
+                          setBulkItems((prev) =>
+                            prev.map((row, rowIdx) =>
+                              rowIdx === idx
+                                ? { ...row, selected: e.target.checked }
+                                : row,
+                            ),
+                          )
+                        }
+                        className="rounded border-slate-300 text-teal-700"
+                      />
+                      <input
+                        type="text"
+                        value={item.title}
+                        onChange={(e) =>
+                          setBulkItems((prev) =>
+                            prev.map((row, rowIdx) =>
+                              rowIdx === idx
+                                ? { ...row, title: e.target.value }
+                                : row,
+                            ),
+                          )
+                        }
+                        className="flex-1 min-w-0 rounded border border-slate-300 px-1.5 py-0.5 text-xs font-semibold text-slate-900"
+                      />
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 pl-5">
+                      <input
+                        type="date"
+                        value={item.dueDate}
+                        onChange={(e) =>
+                          setBulkItems((prev) =>
+                            prev.map((row, rowIdx) =>
+                              rowIdx === idx
+                                ? { ...row, dueDate: e.target.value }
+                                : row,
+                            ),
+                          )
+                        }
+                        className="rounded border border-slate-300 px-1.5 py-0.5 text-[11px] text-slate-800"
+                      />
+                      <select
+                        value={item.difficulty}
+                        onChange={(e) =>
+                          setBulkItems((prev) =>
+                            prev.map((row, rowIdx) =>
+                              rowIdx === idx
+                                ? {
+                                    ...row,
+                                    difficulty: e.target.value as Difficulty,
+                                  }
+                                : row,
+                            ),
+                          )
+                        }
+                        className="rounded border border-slate-300 px-1.5 py-0.5 text-[11px] text-slate-800"
+                      >
+                        {DIFFICULTIES.map((level) => (
+                          <option key={level} value={level}>
+                            {level}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        min={10}
+                        max={2400}
+                        value={item.estimatedMinutes}
+                        onChange={(e) =>
+                          setBulkItems((prev) =>
+                            prev.map((row, rowIdx) =>
+                              rowIdx === idx
+                                ? {
+                                    ...row,
+                                    estimatedMinutes:
+                                      Number(e.target.value) || 30,
+                                  }
+                                : row,
+                            ),
+                          )
+                        }
+                        className="rounded border border-slate-300 px-1.5 py-0.5 text-[11px] text-slate-800"
+                        title="Estimated minutes"
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                disabled={
+                  importingBulk ||
+                  bulkItems.filter((i) => i.selected).length === 0
+                }
+                onClick={() => void handleConfirmBulkImport()}
+                className="w-full rounded-md bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white py-1.5 px-3 text-xs font-semibold cursor-pointer"
+              >
+                {importingBulk
+                  ? "Importing..."
+                  : `Import Selected (${bulkItems.filter((i) => i.selected).length})`}
+              </button>
             </div>
           )}
         </div>
@@ -750,14 +1060,20 @@ export function AssignmentForm({
                 {type} baseline) &times;{" "}
                 {DIFFICULTY_MULTIPLIERS[difficulty].toFixed(2)} ({difficulty})
                 {preview.isCalibrated
-                  ? ` × ${preview.appliedMultiplier.toFixed(2)} (your pace)`
-                  : ""}
+                  ? ` × ${preview.appliedMultiplier.toFixed(2)} (${preview.calibrationLabel})`
+                  : " × 1.00 (Baseline)"}
               </p>
-              {preview.isCalibrated && (
-                <div className="mt-1.5 inline-block rounded-full bg-teal-50 text-teal-800 border border-teal-200 px-2 py-0.5 text-[11px] font-semibold">
-                  Adjusted based on your past pace ({preview.appliedMultiplier.toFixed(2)}&times;)
-                </div>
-              )}
+              <div
+                className={
+                  preview.isCalibrated
+                    ? "mt-1.5 inline-block rounded-full bg-teal-50 text-teal-800 border border-teal-200 px-2 py-0.5 text-[11px] font-semibold"
+                    : "mt-1.5 inline-block rounded-full bg-slate-100 text-slate-600 border border-slate-200 px-2 py-0.5 text-[11px] font-medium"
+                }
+              >
+                {preview.isCalibrated
+                  ? `Using ${preview.calibrationLabel}: ${preview.appliedMultiplier.toFixed(2)}× (${preview.sampleCount} completed)`
+                  : "Using Baseline (1.00×) — complete a timed assignment to calibrate"}
+              </div>
             </>
           )}
         </div>

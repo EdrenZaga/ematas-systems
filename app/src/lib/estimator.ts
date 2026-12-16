@@ -3,7 +3,12 @@ import {
   DEFAULT_PACE_PROFILE,
   DIFFICULTY_MULTIPLIERS,
 } from "./constants";
-import type { AssignmentType, Difficulty, PaceProfile } from "./types";
+import type {
+  AssignmentType,
+  DetailedPaceProfile,
+  Difficulty,
+  PaceProfile,
+} from "./types";
 
 export const VALIDATION_ERROR_MESSAGE =
   "Enter a title and a future due date.";
@@ -111,4 +116,102 @@ export function formatHours(totalMinutes: number): string {
   const hours = Math.max(0, totalMinutes) / 60;
   const rounded = Math.round(hours * 10) / 10;
   return `${rounded.toFixed(1)} hrs`;
+}
+
+/**
+ * Infers an assignment type from its title when no type column exists in Postgres.
+ */
+export function inferAssignmentType(title: string): AssignmentType {
+  const lower = title.toLowerCase();
+  if (/\b(exam|midterm|final|quiz|test)\b/.test(lower)) {
+    return "Exam";
+  }
+  if (
+    /\b(essay|paper|report|review|reflection|thesis|write-?up)\b/.test(lower)
+  ) {
+    return "Essay";
+  }
+  if (/\b(read|reading|chapter|skim|ch\.?\s*\d)\b/.test(lower)) {
+    return "Reading";
+  }
+  return "Problem Set";
+}
+
+export type CalibrationSource =
+  | "course-type"
+  | "course"
+  | "type"
+  | "global"
+  | "baseline";
+
+export interface DetailedEstimateInput extends EstimateInput {
+  courseId?: string;
+  courseCode?: string;
+  detailedPace?: DetailedPaceProfile;
+}
+
+export interface DetailedEstimateBreakdown extends EstimateBreakdown {
+  calibrationSource: CalibrationSource;
+  calibrationLabel: string;
+  sampleCount: number;
+}
+
+/**
+ * Calculates estimated study minutes using course+type, course, type, or global pace
+ * multipliers, falling back cleanly to 1.00x baseline when no history exists.
+ */
+export function calculateDetailedEstimate({
+  type,
+  difficulty,
+  paceProfile = DEFAULT_PACE_PROFILE,
+  courseId,
+  courseCode,
+  detailedPace,
+}: DetailedEstimateInput): DetailedEstimateBreakdown {
+  const baseMinutes = BASELINE_MINUTES[type] * DIFFICULTY_MULTIPLIERS[difficulty];
+
+  const courseTypeStats =
+    courseId && detailedPace
+      ? detailedPace.byCourseAndType[`${courseId}::${type}`]
+      : undefined;
+  const courseStats =
+    courseId && detailedPace ? detailedPace.byCourse[courseId] : undefined;
+  const typeStats = detailedPace?.byType[type] ?? paceProfile[type];
+  const globalStats = detailedPace?.global;
+
+  let appliedMultiplier = 1.0;
+  let calibrationSource: CalibrationSource = "baseline";
+  let calibrationLabel = "Baseline (1.00×)";
+  let sampleCount = 0;
+
+  if (courseTypeStats && courseTypeStats.completedCount > 0) {
+    appliedMultiplier = courseTypeStats.multiplier;
+    calibrationSource = "course-type";
+    calibrationLabel = `${courseCode ? `${courseCode} · ` : ""}${type} pace`;
+    sampleCount = courseTypeStats.completedCount;
+  } else if (courseStats && courseStats.completedCount > 0) {
+    appliedMultiplier = courseStats.multiplier;
+    calibrationSource = "course";
+    calibrationLabel = `${courseCode ? `${courseCode} ` : "Course "}pace`;
+    sampleCount = courseStats.completedCount;
+  } else if (typeStats && typeStats.completedCount > 0) {
+    appliedMultiplier = typeStats.multiplier;
+    calibrationSource = "type";
+    calibrationLabel = `${type} pace`;
+    sampleCount = typeStats.completedCount;
+  } else if (globalStats && globalStats.completedCount > 0) {
+    appliedMultiplier = globalStats.multiplier;
+    calibrationSource = "global";
+    calibrationLabel = "Global pace";
+    sampleCount = globalStats.completedCount;
+  }
+
+  return {
+    estimatedMinutes: Math.max(1, Math.round(baseMinutes * appliedMultiplier)),
+    isCalibrated: calibrationSource !== "baseline",
+    appliedMultiplier,
+    calibrationSource,
+    calibrationLabel,
+    sampleCount,
+  };
 }

@@ -13,19 +13,25 @@ import { AssignmentQueue } from "@/components/AssignmentQueue";
 import { AuthPanel } from "@/components/AuthPanel";
 import { FocusTimerPane } from "@/components/FocusTimerPane";
 import { UpcomingHolidaysCard } from "@/components/UpcomingHolidaysCard";
+import { WeeklyWorkloadCard } from "@/components/WeeklyWorkloadCard";
 import { DEFAULT_PACE_PROFILE } from "@/lib/constants";
 import { formatDuration, getTodayLocalDateString } from "@/lib/estimator";
 import { getSupabaseClient } from "@/lib/supabase";
 import {
   createAssignment,
+  createAssignmentsBatch,
   createCourse,
   createStudySession,
+  deleteAssignment,
   fetchWorkspaceData,
   markAssignmentCompleted,
+  reopenAssignment,
   toggleStudySessionCompleted,
+  updateAssignment,
   type CreateAssignmentDbInput,
   type CreateCourseInput,
   type CreateStudySessionInput,
+  type UpdateAssignmentDbInput,
 } from "@/lib/supabaseData";
 import {
   SHORT_SESSION_ERROR,
@@ -35,11 +41,19 @@ import {
 import type {
   Assignment,
   Course,
+  DetailedPaceProfile,
   PaceProfile,
   StudySession,
 } from "@/lib/types";
 
 const emptySubscribe = () => () => {};
+
+const EMPTY_DETAILED_PACE: DetailedPaceProfile = {
+  byType: DEFAULT_PACE_PROFILE,
+  byCourse: {},
+  byCourseAndType: {},
+  global: { multiplier: 1.0, completedCount: 0 },
+};
 
 /**
  * Split-Screen Focus Workspace backed by Supabase Auth & Postgres tables
@@ -62,6 +76,8 @@ export function StudyWorkspace() {
   const [paceProfile, setPaceProfile] = useState<PaceProfile>(
     DEFAULT_PACE_PROFILE,
   );
+  const [detailedPace, setDetailedPace] =
+    useState<DetailedPaceProfile>(EMPTY_DETAILED_PACE);
   const [hasLoadedData, setHasLoadedData] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
 
@@ -88,6 +104,7 @@ export function StudyWorkspace() {
       setAssignments(snapshot.assignments);
       setStudySessions(snapshot.studySessions);
       setPaceProfile(snapshot.paceProfile);
+      setDetailedPace(snapshot.detailedPace);
       setHasLoadedData(true);
     } catch (err) {
       setDataError(
@@ -124,6 +141,7 @@ export function StudyWorkspace() {
         setAssignments([]);
         setStudySessions([]);
         setPaceProfile(DEFAULT_PACE_PROFILE);
+        setDetailedPace(EMPTY_DETAILED_PACE);
         setHasLoadedData(false);
         setSelectedAssignmentId(null);
         setIsRunning(false);
@@ -153,6 +171,7 @@ export function StudyWorkspace() {
         setAssignments(snapshot.assignments);
         setStudySessions(snapshot.studySessions);
         setPaceProfile(snapshot.paceProfile);
+        setDetailedPace(snapshot.detailedPace);
         setHasLoadedData(true);
       })
       .catch((err: unknown) => {
@@ -225,6 +244,14 @@ export function StudyWorkspace() {
       throw new Error("You must be signed in to add an assignment.");
     }
     await createAssignment(supabase, user.id, input);
+    await refreshData();
+  }
+
+  async function handleBulkAddAssignments(inputs: CreateAssignmentDbInput[]) {
+    if (!supabase || !user) {
+      throw new Error("You must be signed in to import assignments.");
+    }
+    await createAssignmentsBatch(supabase, user.id, inputs);
     await refreshData();
   }
 
@@ -355,13 +382,73 @@ export function StudyWorkspace() {
     );
   }
 
+  async function handleReopenAssignment(assignmentId: string) {
+    if (!supabase || !user) {
+      return;
+    }
+    await reopenAssignment(supabase, user.id, assignmentId);
+    await refreshData();
+    setCompletionNotice(null);
+  }
+
+  async function handleUpdateAssignment(
+    assignmentId: string,
+    input: UpdateAssignmentDbInput,
+  ) {
+    if (!supabase || !user) {
+      throw new Error("You must be signed in to update an assignment.");
+    }
+    await updateAssignment(supabase, user.id, assignmentId, input);
+    await refreshData();
+  }
+
+  async function handleDeleteAssignment(assignmentId: string) {
+    if (!supabase || !user) {
+      throw new Error("You must be signed in to delete an assignment.");
+    }
+    await deleteAssignment(supabase, user.id, assignmentId);
+    if (selectedAssignmentId === assignmentId) {
+      setSelectedAssignmentId(null);
+      setIsRunning(false);
+      setStartedAtMs(null);
+      setAccumulatedMs(0);
+      setNowMs(0);
+      setTimerError(null);
+      setTimerNotice(null);
+    }
+    await refreshData();
+  }
+
+  async function handleLogManualTime(
+    assignmentId: string,
+    minutes: number,
+    date: string,
+  ) {
+    if (!supabase || !user) {
+      throw new Error("You must be signed in to log time.");
+    }
+    await createStudySession(supabase, user.id, {
+      assignmentId,
+      plannedDate: date,
+      durationMinutes: minutes,
+      completed: true,
+    });
+    await refreshData();
+    const target = assignments.find((item) => item.id === assignmentId);
+    setCompletionNotice(
+      target
+        ? `Logged ${formatDuration(minutes)} to "${target.title}".`
+        : `Logged ${formatDuration(minutes)}.`,
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
       <header className="bg-slate-900 text-slate-50 border-b border-slate-800">
         <div className="max-w-6xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold tracking-tight">
-              Study-Time Estimator (Preview Test)
+              Study-Time Estimator
             </h1>
             <p className="text-sm text-slate-300">
               Estimate realistic study hours, time your sessions, and calibrate
@@ -420,10 +507,14 @@ export function StudyWorkspace() {
             <AssignmentForm
               courses={courses}
               paceProfile={paceProfile}
+              detailedPace={detailedPace}
               titleInputRef={titleInputRef}
               onAddCourse={handleAddCourse}
               onAddAssignment={handleAddAssignment}
+              onBulkAddAssignments={handleBulkAddAssignments}
             />
+
+            <WeeklyWorkloadCard assignments={assignments} />
 
             <UpcomingHolidaysCard />
           </aside>
@@ -442,6 +533,7 @@ export function StudyWorkspace() {
               assignments={assignments}
               studySessions={studySessions}
               paceProfile={paceProfile}
+              detailedPace={detailedPace}
               hasLoaded={hasLoadedData}
               selectedAssignmentId={selectedAssignmentId}
               completionNotice={completionNotice}
@@ -454,6 +546,10 @@ export function StudyWorkspace() {
               }}
               onSelectAssignment={handleSelectAssignment}
               onCompleteAssignment={handleCompleteAssignment}
+              onReopenAssignment={handleReopenAssignment}
+              onUpdateAssignment={handleUpdateAssignment}
+              onDeleteAssignment={handleDeleteAssignment}
+              onLogManualTime={handleLogManualTime}
               onPlanSession={handlePlanSession}
               onToggleSessionCompleted={handleToggleSessionCompleted}
             />

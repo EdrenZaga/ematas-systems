@@ -1,10 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { deriveDetailedPaceProfile } from "./calibration";
 import { DEFAULT_PACE_PROFILE } from "./constants";
+import { inferAssignmentType } from "./estimator";
 import {
   ASSIGNMENT_TYPES,
   type Assignment,
   type AssignmentStatus,
   type Course,
+  type DetailedPaceProfile,
   type Difficulty,
   type PaceProfile,
   type StudySession,
@@ -57,6 +60,13 @@ export interface CreateAssignmentDbInput {
   estimatedMinutes: number;
 }
 
+export interface UpdateAssignmentDbInput {
+  title: string;
+  dueDate: string;
+  materialDensity: Difficulty;
+  estimatedMinutes: number;
+}
+
 export interface CreateStudySessionInput {
   assignmentId: string;
   plannedDate: string;
@@ -69,6 +79,7 @@ export interface WorkspaceSnapshot {
   assignments: Assignment[];
   studySessions: StudySession[];
   paceProfile: PaceProfile;
+  detailedPace: DetailedPaceProfile;
 }
 
 function normalizeDifficulty(value: string): Difficulty {
@@ -167,7 +178,7 @@ export function mapRowsToWorkspaceSnapshot(
       courseCode: course?.code,
       courseName: course?.name,
       title: row.title,
-      type: "Problem Set",
+      type: inferAssignmentType(row.title),
       difficulty: normalizeDifficulty(row.material_density),
       dueDate: row.due_date,
       estimatedMinutes,
@@ -179,7 +190,8 @@ export function mapRowsToWorkspaceSnapshot(
   });
 
   const paceProfile = derivePaceProfileFromAssignments(assignments);
-  return { courses, assignments, studySessions, paceProfile };
+  const detailedPace = deriveDetailedPaceProfile(assignments);
+  return { courses, assignments, studySessions, paceProfile, detailedPace };
 }
 
 export async function fetchWorkspaceData(
@@ -247,25 +259,103 @@ export async function createCourse(
   };
 }
 
+function toEstimatedHours(minutes: number): number {
+  return Math.max(0.05, Math.round((minutes / 60) * 100) / 100);
+}
+
 export async function createAssignment(
   supabase: SupabaseClient,
   userId: string,
   input: CreateAssignmentDbInput,
 ): Promise<void> {
-  const estimatedHours = Math.max(
-    0.05,
-    Math.round((input.estimatedMinutes / 60) * 100) / 100,
-  );
-
   const { error } = await supabase.from("assignments").insert({
     user_id: userId,
     course_id: input.courseId,
     title: input.title.trim(),
     due_date: input.dueDate,
     material_density: input.materialDensity,
-    estimated_hours: estimatedHours,
+    estimated_hours: toEstimatedHours(input.estimatedMinutes),
     status: "Active",
   });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function createAssignmentsBatch(
+  supabase: SupabaseClient,
+  userId: string,
+  inputs: CreateAssignmentDbInput[],
+): Promise<void> {
+  if (inputs.length === 0) {
+    return;
+  }
+
+  const rows = inputs.map((input) => ({
+    user_id: userId,
+    course_id: input.courseId,
+    title: input.title.trim(),
+    due_date: input.dueDate,
+    material_density: input.materialDensity,
+    estimated_hours: toEstimatedHours(input.estimatedMinutes),
+    status: "Active",
+  }));
+
+  const { error } = await supabase.from("assignments").insert(rows);
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function updateAssignment(
+  supabase: SupabaseClient,
+  userId: string,
+  assignmentId: string,
+  input: UpdateAssignmentDbInput,
+): Promise<void> {
+  const { error } = await supabase
+    .from("assignments")
+    .update({
+      title: input.title.trim(),
+      due_date: input.dueDate,
+      material_density: input.materialDensity,
+      estimated_hours: toEstimatedHours(input.estimatedMinutes),
+    })
+    .eq("id", assignmentId)
+    .eq("user_id", userId);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function reopenAssignment(
+  supabase: SupabaseClient,
+  userId: string,
+  assignmentId: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from("assignments")
+    .update({ status: "Active" })
+    .eq("id", assignmentId)
+    .eq("user_id", userId);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function deleteAssignment(
+  supabase: SupabaseClient,
+  userId: string,
+  assignmentId: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from("assignments")
+    .delete()
+    .eq("id", assignmentId)
+    .eq("user_id", userId);
 
   if (error) {
     throw new Error(error.message);

@@ -44,7 +44,10 @@ const TEXT_MIME_TYPES = new Set<SupportedUploadMimeType>([
 
 const MAX_TEXT_CHARS = 50000;
 
-function buildContents(file: FileUploadInput) {
+export function buildGeminiFileContents(
+  file: FileUploadInput,
+  promptInstruction?: string,
+) {
   const notesLine = file.notes?.trim()
     ? `\nStudent notes: ${file.notes.trim()}`
     : "";
@@ -56,7 +59,7 @@ function buildContents(file: FileUploadInput) {
     const trimmed = decoded.slice(0, MAX_TEXT_CHARS);
     return [
       {
-        text: `Uploaded file: ${file.fileName} (${file.mimeType})${notesLine}\n\nFile contents:\n${trimmed}`,
+        text: `${promptInstruction ?? `Uploaded file: ${file.fileName} (${file.mimeType})`}${notesLine}\n\nFile contents:\n${trimmed}`,
       },
     ];
   }
@@ -64,7 +67,7 @@ function buildContents(file: FileUploadInput) {
   const base64Data = Buffer.from(file.bytes).toString("base64");
   return [
     {
-      text: `Analyze this uploaded assignment file (${file.fileName}) and estimate the study/work time.${notesLine}`,
+      text: `${promptInstruction ?? `Analyze this uploaded assignment file (${file.fileName}) and estimate the study/work time.`}${notesLine}`,
     },
     {
       inlineData: {
@@ -87,7 +90,7 @@ async function defaultGenerateFileEstimate({
   const ai = new GoogleGenAI({ apiKey });
   const response = await ai.models.generateContent({
     model,
-    contents: buildContents(file),
+    contents: buildGeminiFileContents(file),
     config: {
       systemInstruction: FILE_ESTIMATOR_SYSTEM_PROMPT,
       responseMimeType: "application/json",
